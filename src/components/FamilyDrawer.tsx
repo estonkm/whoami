@@ -1,7 +1,19 @@
 import { useEffect, useId, useState } from "react";
+import { ClueIllustration } from "../clue-art";
+import { FAMILY_CLUE_ICONS } from "../clue-catalog";
 import { sanitizeFamilyDraft } from "../storage";
-import type { Category, FamilyRiddle, Tier } from "../types";
+import type { Category, FamilyRiddle, PicturedLine, Tier } from "../types";
 import { CATEGORY_LABEL, TIER_LABEL } from "../types";
+
+const EMPTY_BEATS: PicturedLine[] = [
+  { text: "", artId: "" },
+  { text: "", artId: "" },
+  { text: "", artId: "" },
+];
+
+function iconLabel(artId: string): string {
+  return FAMILY_CLUE_ICONS.find((icon) => icon.id === artId)?.label ?? "";
+}
 
 export function FamilyDrawer({
   open,
@@ -18,7 +30,8 @@ export function FamilyDrawer({
 }) {
   const titleId = useId();
   const [answer, setAnswer] = useState("");
-  const [clue, setClue] = useState("");
+  const [beats, setBeats] = useState<PicturedLine[]>(EMPTY_BEATS);
+  const [openTray, setOpenTray] = useState<number | null>(null);
   const [hints, setHints] = useState(["", "", ""]);
   const [fact, setFact] = useState("");
   const [tier, setTier] = useState<Tier>("easy");
@@ -46,17 +59,22 @@ export function FamilyDrawer({
       setError("The family book is full (100 riddles). Delete one to add another.");
       return;
     }
-    const result = sanitizeFamilyDraft({ answer, clue, hints, fact, tier, category });
+    const result = sanitizeFamilyDraft({ answer, beats, hints, fact, tier, category });
     if (!result.ok) {
       setError(result.error);
       return;
     }
     onSave(result.value);
     setAnswer("");
-    setClue("");
+    setBeats(EMPTY_BEATS.map((beat) => ({ ...beat })));
+    setOpenTray(null);
     setHints(["", "", ""]);
     setFact("");
     setError("");
+  };
+
+  const setBeat = (index: number, patch: Partial<PicturedLine>) => {
+    setBeats((prev) => prev.map((beat, i) => (i === index ? { ...beat, ...patch } : beat)));
   };
 
   return (
@@ -79,7 +97,7 @@ export function FamilyDrawer({
                 <p>
                   <strong>{riddle.answer}</strong>
                   <br />
-                  {riddle.clue}
+                  {riddle.beats.map((beat) => beat.text).join(" ")}
                 </p>
                 {pending === riddle.id ? (
                   <div className="inline-actions">
@@ -101,11 +119,57 @@ export function FamilyDrawer({
         )}
 
         <h3 className="stack-title">Add a riddle</h3>
+        <p className="lede">Write two or three clue lines. A picture for each line is optional, and it should show the clue, not the answer.</p>
         {error && <p className="form-error">{error}</p>}
-        <label className="field">
-          <span>Clue</span>
-          <textarea value={clue} maxLength={280} onChange={(event) => setClue(event.target.value)} />
-        </label>
+        {beats.map((beat, index) => (
+          <div className="field" key={index}>
+            <label htmlFor={`clue-line-${index}`}>Clue {index + 1}</label>
+            <input
+              id={`clue-line-${index}`}
+              value={beat.text}
+              maxLength={140}
+              placeholder={index === 2 ? "Optional third clue" : "What should kids picture?"}
+              onChange={(event) => setBeat(index, { text: event.target.value })}
+            />
+            <button
+              type="button"
+              className="icon-choose"
+              aria-expanded={openTray === index}
+              aria-label={
+                beat.artId
+                  ? `Clue ${index + 1} picture, ${iconLabel(beat.artId)}`
+                  : `Choose a picture for clue ${index + 1}`
+              }
+              onClick={() => setOpenTray((current) => (current === index ? null : index))}
+            >
+              {beat.artId ? <ClueIllustration artId={beat.artId} /> : <span>Add a picture</span>}
+            </button>
+            {openTray === index && (
+              <div className="icon-tray" role="group" aria-label={`Pictures for clue ${index + 1}`}>
+                <button
+                  type="button"
+                  className="icon-none"
+                  aria-pressed={beat.artId === ""}
+                  aria-label="No picture"
+                  onClick={() => setBeat(index, { artId: "" })}
+                >
+                  None
+                </button>
+                {FAMILY_CLUE_ICONS.map((icon) => (
+                  <button
+                    key={icon.id}
+                    type="button"
+                    aria-pressed={beat.artId === icon.id}
+                    aria-label={icon.label}
+                    onClick={() => setBeat(index, { artId: icon.id })}
+                  >
+                    <ClueIllustration artId={icon.id} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
         <label className="field">
           <span>Answer</span>
           <input value={answer} maxLength={40} onChange={(event) => setAnswer(event.target.value)} />

@@ -2,7 +2,7 @@
 
 A storybook riddle game for kids and grown-ups to play together on a phone, tablet, or laptop.
 
-Hear a clue, then guess with a picture, your voice, or the keyboard. Hints stay puzzling, correct answers flip the card, and pass-and-play keeps score for up to four players.
+Hear a clue, then watch two or three clue pictures appear — pictures of the clues, never the answer. Guess with your voice or the keyboard. Hints stay puzzling, correct answers flip the card to show the answer, and pass-and-play keeps score for up to four players. The vaccine riddle is first in the starter bank.
 
 ## Play locally
 
@@ -23,4 +23,4 @@ Pushes to `main` publish the built site to [https://estonkm.github.io/whoami/](h
 
 Family riddles and the sound settings stay in this browser's `localStorage`. No account and no API key are required.
 
-Speech and the microphone use the browser's built-in Web Speech API. If a browser can't listen, pictures and typing still work.
+Speech and the microphone use the browser's built-in Web Speech API. If a browser can't listen, typing a guess still works. Family riddles are two or three clue lines, and each line can have an optional clue picture.

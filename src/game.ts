@@ -1,5 +1,5 @@
 import { STARTER_RIDDLES } from "./riddles";
-import type { Category, FamilyRiddle, Riddle, Tier } from "./types";
+import type { Category, FamilyRiddle, PicturedLine, Riddle, Tier } from "./types";
 
 export const POINT_LADDER = [100, 70, 40, 20] as const;
 
@@ -20,12 +20,15 @@ export function pointsForHints(hintsUsed: number): number {
 }
 
 export function familyToRiddle(family: FamilyRiddle): Riddle {
+  const beats = family.beats.slice(0, 3).map((beat) => ({ text: beat.text, artId: beat.artId }));
+  const hints: PicturedLine[] = family.hints.slice(0, 3).map((text) => ({ text, artId: "" }));
   return {
     id: family.id,
     answer: family.answer,
     aliases: [],
-    clue: family.clue,
-    hints: family.hints.slice(0, 3),
+    clue: beats.map((beat) => beat.text).join(" "),
+    beats,
+    hints,
     fact: family.fact || "Somebody in your family invented this riddle.",
     tier: family.tier,
     category: family.category,
@@ -53,28 +56,6 @@ export function dealRiddles<T>(items: T[], count: number, rng: () => number = Ma
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy.slice(0, Math.min(Math.max(count, 0), copy.length));
-}
-
-export function pictureChoices(
-  answer: Riddle,
-  bank: Riddle[],
-  rng: () => number = Math.random,
-): Riddle[] | null {
-  if (!answer.illustrated) return null;
-  const others = bank.filter((riddle) => riddle.illustrated && riddle.id !== answer.id);
-  const same = dealRiddles(
-    others.filter((riddle) => riddle.category === answer.category),
-    others.length,
-    rng,
-  );
-  const rest = dealRiddles(
-    others.filter((riddle) => riddle.category !== answer.category),
-    others.length,
-    rng,
-  );
-  const picked = [...same, ...rest].slice(0, 3);
-  if (picked.length < 3) return null;
-  return dealRiddles([answer, ...picked], 4, rng);
 }
 
 export function nudgeFor(previous: string | null, rng: () => number = Math.random): string {

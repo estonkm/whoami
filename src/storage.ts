@@ -1,4 +1,5 @@
-import type { Category, FamilyRiddle, Tier } from "./types";
+import { FAMILY_CLUE_ICON_IDS } from "./clue-catalog";
+import type { Category, FamilyRiddle, PicturedLine, Tier } from "./types";
 
 const FAMILY_KEY = "whoami.familyRiddles.v1";
 const SETTINGS_KEY = "whoami.settings.v1";
@@ -19,19 +20,38 @@ function cleanText(value: unknown, max: number): string {
   return value.replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, max);
 }
 
+function cleanArtId(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return FAMILY_CLUE_ICON_IDS.has(value) ? value : "";
+}
+
+function cleanBeats(value: unknown): PicturedLine[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((beat) => {
+      if (!beat || typeof beat !== "object") return null;
+      const row = beat as Partial<PicturedLine>;
+      const text = cleanText(row.text, 140);
+      if (!text) return null;
+      return { text, artId: cleanArtId(row.artId) };
+    })
+    .filter((beat): beat is PicturedLine => beat !== null)
+    .slice(0, 3);
+}
+
 export function sanitizeFamilyDraft(input: {
   answer: string;
-  clue: string;
+  beats: { text: string; artId: string }[];
   hints: string[];
   fact: string;
   tier: string;
   category: string;
 }): { ok: true; value: FamilyRiddle } | { ok: false; error: string } {
   const answer = cleanText(input.answer, 40);
-  const clue = cleanText(input.clue, 280);
   const fact = cleanText(input.fact, 180);
   const hints = input.hints.map((hint) => cleanText(hint, 140)).filter(Boolean).slice(0, 3);
-  if (!clue) return { ok: false, error: "Add a clue so the mystery has something to say." };
+  const beats = cleanBeats(input.beats);
+  if (beats.length < 2) return { ok: false, error: "Add at least two clue lines so kids can picture the mystery." };
   if (!answer) return { ok: false, error: "Add the answer grown-ups will check." };
   const tier = TIERS.has(input.tier as Tier) ? (input.tier as Tier) : "easy";
   const category = CATEGORIES.has(input.category as Category) ? (input.category as Category) : "everyday";
@@ -40,7 +60,7 @@ export function sanitizeFamilyDraft(input: {
     value: {
       id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `fam-${Date.now()}`,
       answer,
-      clue,
+      beats,
       hints,
       fact,
       tier,
@@ -49,18 +69,28 @@ export function sanitizeFamilyDraft(input: {
   };
 }
 
-function isFamilyRiddle(value: unknown): value is FamilyRiddle {
-  if (!value || typeof value !== "object") return false;
-  const row = value as Partial<FamilyRiddle>;
-  return (
-    typeof row.id === "string" &&
-    typeof row.answer === "string" &&
-    typeof row.clue === "string" &&
-    Array.isArray(row.hints) &&
-    typeof row.fact === "string" &&
-    TIERS.has(row.tier as Tier) &&
-    CATEGORIES.has(row.category as Category)
-  );
+/** Accepts the current family book and older saves that stored one clue string. */
+export function normalizeFamilyRecord(value: unknown): FamilyRiddle | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Partial<FamilyRiddle> & { clue?: unknown };
+  if (typeof row.id !== "string" || typeof row.answer !== "string" || typeof row.fact !== "string") return null;
+  if (!TIERS.has(row.tier as Tier) || !CATEGORIES.has(row.category as Category)) return null;
+  if (!Array.isArray(row.hints) || !row.hints.every((hint) => typeof hint === "string")) return null;
+  let beats = cleanBeats(row.beats);
+  if (!beats.length && typeof row.clue === "string") {
+    const text = cleanText(row.clue, 280);
+    if (text) beats = [{ text, artId: "" }];
+  }
+  if (!beats.length || !cleanText(row.answer, 40)) return null;
+  return {
+    id: row.id,
+    answer: cleanText(row.answer, 40),
+    beats,
+    hints: row.hints.map((hint) => cleanText(hint, 140)).filter(Boolean).slice(0, 3),
+    fact: cleanText(row.fact, 180),
+    tier: row.tier as Tier,
+    category: row.category as Category,
+  };
 }
 
 export function loadFamily(): FamilyRiddle[] {
@@ -69,7 +99,7 @@ export function loadFamily(): FamilyRiddle[] {
     if (!raw) return [];
     const data: unknown = JSON.parse(raw);
     if (!Array.isArray(data)) return [];
-    return data.filter(isFamilyRiddle).slice(0, 100);
+    return data.map(normalizeFamilyRecord).filter((row): row is FamilyRiddle => row !== null).slice(0, 100);
   } catch {
     return [];
   }
