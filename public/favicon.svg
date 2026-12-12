@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Who Am I?">
+  <rect width="64" height="64" rx="16" fill="#241842"/>
+  <ellipse cx="32" cy="18" rx="16" ry="10" fill="#ffe08a" opacity="0.9"/>
+  <text x="32" y="46" text-anchor="middle" font-family="Georgia, serif" font-size="32" font-weight="700" fill="#ffe08a">?</text>
+</svg>

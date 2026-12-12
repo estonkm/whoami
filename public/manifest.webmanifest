@@ -1,0 +1,17 @@
+{
+  "name": "Who Am I?",
+  "short_name": "Who Am I?",
+  "description": "A storybook riddle game for kids and grown-ups.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#16122c",
+  "theme_color": "#16122c",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
