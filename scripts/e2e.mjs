@@ -1,6 +1,6 @@
 import { chromium } from "playwright-core";
 
-const base = process.env.WHOAMI_URL ?? "http://127.0.0.1:4173";
+const base = process.env.WHOAMI_URL ?? "http://127.0.0.1:4173/whoami/";
 const errors = [];
 
 const browser = await chromium.launch({
