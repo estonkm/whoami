@@ -573,11 +573,13 @@ button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: tr
   display: grid;
   gap: 8px;
   background: white;
+  color: var(--ink);
   border-radius: 16px;
   padding: 12px;
   box-shadow: inset 0 0 0 2px #f0d7aa;
 }
-.stump-box p { margin: 0; font-weight: 800; }
+.stump-box p { margin: 0; font-weight: 800; color: var(--ink); }
+.stump-box .text-btn { color: #6b4514; }
 
 .points-banner {
   text-align: center;
