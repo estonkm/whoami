@@ -48,15 +48,17 @@ export function TitleScreen({
         <button type="button" className="btn primary xl" onClick={onPlay}>
           Play
         </button>
-        <button type="button" className="btn ghost xl" onClick={onSetup}>
-          Play with friends
+      </div>
+      <p className="tap-hint">Play starts Level 1 right away.</p>
+      <LevelBar stars={stars} direct onChoose={onLevel} />
+      <div className="title-actions">
+        <button type="button" className="text-btn light" onClick={onSetup}>
+          Customize
         </button>
-        <button type="button" className="btn ghost xl" onClick={onFamily}>
+        <button type="button" className="text-btn light" onClick={onFamily}>
           Family Riddles
         </button>
       </div>
-      <p className="tap-hint">Starts at Level 1, Warm-Up. Jump ahead whenever you like.</p>
-      <LevelBar stars={stars} onChoose={onLevel} />
       <ol className="how">
         <li>
           <span>1</span>See three clues

@@ -50,7 +50,7 @@ try {
   await page.getByRole("button", { name: "Sound on" }).waitFor();
   await page.getByRole("button", { name: "Voice on" }).waitFor();
   await page.getByRole("slider", { name: "Volume" }).waitFor();
-  await page.getByText("Starts at Level 1").waitFor();
+  await page.getByText("Play starts Level 1 right away.").waitFor();
   await page.screenshot({ path: "/tmp/whoami-title.png" });
   if (await overflow()) errors.push("horizontal overflow on title desktop");
 
@@ -62,6 +62,11 @@ try {
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.locator(".app-shell[data-phase='play']").waitFor({ timeout: 2000 });
+  if (await page.getByRole("heading", { name: "Set the stage" }).count()) {
+    throw new Error("Play opened a setup screen");
+  }
+  await page.locator(".mystery").waitFor();
   await page.locator(".clue-card").first().waitFor({ timeout: 6000 });
   const level = await page.locator(".app-shell").getAttribute("data-level");
   const rid = await page.locator("[data-rid]").getAttribute("data-rid");

@@ -20,12 +20,14 @@ export function LevelBar({
   stars,
   tone = "dark",
   intent = "start",
+  direct = false,
   onChoose,
 }: {
   active?: Level | null;
   stars: Partial<Record<Level, number>>;
   tone?: "dark" | "light";
   intent?: "start" | "pick";
+  direct?: boolean;
   onChoose: (level: Level) => void;
 }) {
   const [open, setOpen] = useState<Level | null>(null);
@@ -42,7 +44,13 @@ export function LevelBar({
             className={`level-pill ${active === level.id ? "on" : ""}`}
             aria-pressed={active === level.id}
             aria-label={`Level ${level.id}, ${level.name}, ${earned} of 3 stars`}
-            onClick={() => setOpen((current) => (current === level.id ? null : level.id))}
+            onClick={() => {
+              if (direct) {
+                onChoose(level.id);
+                return;
+              }
+              setOpen((current) => (current === level.id ? null : level.id));
+            }}
           >
             <span>Level {level.id}</span>
             <small>{level.short}</small>
