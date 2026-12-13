@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { syncAudioGain } from "./audio";
+import { stopQuestionMotif, syncAudioGain } from "./audio";
 import { mediaPrefs } from "./media";
-import { cancelSpeech, prepareVoices } from "./speech";
+import { cancelQuestionIntro } from "./question";
+import { cancelSpeech, preloadQuestionClip, prepareVoices, stopQuestionClip, syncQuestionClipVolume } from "./speech";
 import { loadMedia, saveMedia, type SavedMedia } from "./storage";
 
 interface MediaApi extends SavedMedia {
@@ -18,6 +19,7 @@ function apply(next: SavedMedia): void {
   mediaPrefs.volume = next.volume;
   saveMedia(next);
   syncAudioGain();
+  syncQuestionClipVolume();
 }
 
 export function MediaProvider({ children }: { children: ReactNode }) {
@@ -31,6 +33,7 @@ export function MediaProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     prepareVoices();
+    preloadQuestionClip();
   }, []);
 
   const api = useMemo<MediaApi>(() => {
@@ -40,7 +43,14 @@ export function MediaProvider({ children }: { children: ReactNode }) {
         apply(next);
         return next;
       });
-      if (partial.voice === false) cancelSpeech();
+      if (partial.voice === false) {
+        cancelQuestionIntro();
+        cancelSpeech();
+        stopQuestionClip();
+        stopQuestionMotif();
+      } else if (partial.sound === false) {
+        stopQuestionMotif();
+      }
     };
     return {
       ...media,

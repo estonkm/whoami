@@ -17,6 +17,7 @@ export function RoundStage({
   flipped,
   correct,
   earned,
+  showCue,
   onHear,
   onExtra,
   onType,
@@ -35,6 +36,7 @@ export function RoundStage({
   flipped: boolean;
   correct: boolean;
   earned: number;
+  showCue: boolean;
   onHear: () => void;
   onExtra: () => void;
   onType: (text: string) => void;
@@ -44,8 +46,6 @@ export function RoundStage({
   continueLabel: string;
 }) {
   const reduced = usePrefersReducedMotion();
-  const [intro, setIntro] = useState(!reduced);
-  const [animate, setAnimate] = useState(false);
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const [confirmStump, setConfirmStump] = useState(false);
@@ -58,19 +58,15 @@ export function RoundStage({
 
   useEffect(() => {
     mounted.current = true;
-    const introTimer = window.setTimeout(() => setAnimate(true), reduced ? 0 : 200);
-    const hideTimer = window.setTimeout(() => setIntro(false), reduced ? 0 : 1700);
     return () => {
       mounted.current = false;
-      window.clearTimeout(introTimer);
-      window.clearTimeout(hideTimer);
       try {
         recRef.current?.abort();
       } catch {
         /* ignore */
       }
     };
-  }, [reduced]);
+  }, []);
 
   useEffect(() => {
     if (!shakeKey || flipped) return;
@@ -159,17 +155,26 @@ export function RoundStage({
   };
 
   return (
-    <div className="play-layout" data-rid={riddle.id} data-answer={riddle.answer} data-worth={worth} data-clues={visible.length}>
+    <div
+      className="play-layout"
+      data-rid={riddle.id}
+      data-answer={riddle.answer}
+      data-worth={worth}
+      data-clues={visible.length}
+      data-question-cue={showCue ? "on" : "off"}
+    >
       {flipped && correct && <Confetti show />}
       <div className="stage-column">
         <div className={`mystery ${wobbling ? "wobble" : ""}`}>
           <div className="flip-scene">
             <div className={`flip-inner ${flipped ? "is-flipped" : ""}`}>
               <div className="face front">
-                <div className={`card-intro ${intro ? "" : "off"}`}>
-                  <WhoAmIDrama animate={animate} compact />
-                </div>
-                <div className={`qmark ${intro ? "wait" : ""}`}>?</div>
+                {showCue && (
+                  <div className="card-intro">
+                    <WhoAmIDrama animate compact />
+                  </div>
+                )}
+                <div className={`qmark ${showCue ? "wait" : ""}`}>?</div>
               </div>
               <div className="face back">
                 <Illustration artId={riddle.artId} letter={riddle.answer.slice(0, 1)} />
@@ -184,7 +189,7 @@ export function RoundStage({
             </div>
           </div>
         </div>
-        {!flipped && (
+        {!flipped && !showCue && (
           <>
             <ol className="storyboard" aria-label="Clue cards" ref={boardRef}>
               {visible.map((clue, index) => (
@@ -218,7 +223,7 @@ export function RoundStage({
             <div className="worth pop" key={worth} aria-live="polite">
               Worth {worth}
             </div>
-            {canExtra && (
+            {canExtra && !showCue && (
               <button type="button" className="btn teal xl block extra-clue" onClick={onExtra}>
                 <span>Get another clue</span>
                 <small>

@@ -42,7 +42,7 @@ export function TitleScreen({
           <WhoAmIDrama animate={animate} />
         </button>
       </h1>
-      <p className="tap-hint">Tap the title for the drumroll and the voice.</p>
+      <p className="tap-hint">Tap the title to hear “Who am I?”</p>
       <p className="tagline">Riddles for kids and the grown-ups who cheer them on.</p>
       <div className="title-actions">
         <button type="button" className="btn primary xl" onClick={onPlay}>

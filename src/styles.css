@@ -162,34 +162,36 @@ button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: tr
 }
 .drama {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
   align-items: baseline;
-  gap: 0.16em;
+  gap: 0.18em;
   margin: 0;
+  max-width: 100%;
   font-family: var(--display);
   font-weight: 800;
-  font-size: clamp(3.15rem, 11vw, 7.3rem);
+  font-size: clamp(2.5rem, 10vw, 7.3rem);
   line-height: 0.92;
   letter-spacing: -0.035em;
   color: #fff8ea;
   text-shadow: 0 12px 28px rgba(0, 0, 0, 0.35), 0 0 22px rgba(255, 214, 140, 0.28);
 }
-.drama.compact { font-size: clamp(1.8rem, 6vw, 3.15rem); color: #fff6e4; }
+.drama.compact { font-size: clamp(1.7rem, 6.4vw, 3rem); color: #fff6e4; }
 .i-group { display: inline-flex; align-items: baseline; white-space: nowrap; }
 .word { display: inline-block; }
-.ellipsis { font-size: 0.42em; opacity: 0.7; letter-spacing: 0; }
 .wq {
   color: var(--gold);
   display: inline-block;
   animation: qPulse 1.45s ease-in-out infinite;
 }
-.drama.play .w1 { animation: wordIn 0.7s cubic-bezier(0.16, 0.84, 0.32, 1); }
-.drama.play .e1 { animation: wordIn 0.45s ease 0.32s; }
-.drama.play .w2 { animation: wordIn 0.7s cubic-bezier(0.16, 0.84, 0.32, 1) 0.55s; }
-.drama.play .e2 { animation: wordIn 0.45s ease 0.86s; }
-.drama.play .w3 { animation: wordIn 0.7s cubic-bezier(0.16, 0.84, 0.32, 1) 1.05s; }
-.drama.play .wq { animation: wordIn 0.55s cubic-bezier(0.16, 0.84, 0.32, 1) 1.35s, qPulse 1.45s ease-in-out 1.9s infinite; }
+.drama.play .w1 { animation: wordIn 0.28s cubic-bezier(0.16, 0.84, 0.32, 1) both; }
+.drama.play .w2 { animation: wordIn 0.28s cubic-bezier(0.16, 0.84, 0.32, 1) 0.1s both; }
+.drama.play .w3 { animation: wordIn 0.28s cubic-bezier(0.16, 0.84, 0.32, 1) 0.2s both; }
+.drama.play .wq {
+  animation:
+    questionLift 0.36s cubic-bezier(0.16, 0.84, 0.32, 1) 0.28s both,
+    qPulse 1.45s ease-in-out 0.66s infinite;
+}
 .tap-hint, .tagline {
   position: relative;
   z-index: 3;
@@ -420,7 +422,6 @@ button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: tr
   transition: opacity 0.45s ease;
   z-index: 2;
 }
-.card-intro.off { opacity: 0; }
 .qmark {
   font-family: var(--display);
   font-weight: 800;
@@ -741,6 +742,11 @@ button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: tr
   from { transform: translateY(16px) scale(0.94); }
   to { transform: none; }
 }
+@keyframes questionLift {
+  0% { transform: translateY(0.35em) scale(0.8); }
+  60% { transform: translateY(-0.28em) scale(1.2); }
+  100% { transform: translateY(-0.08em) scale(1.06); }
+}
 @keyframes qPulse {
   0%, 100% { transform: scale(1); text-shadow: 0 0 12px rgba(255, 208, 120, 0.55); }
   50% { transform: scale(1.12); text-shadow: 0 0 26px rgba(255, 230, 170, 0.95), 0 0 42px rgba(255, 180, 60, 0.45); }
@@ -927,6 +933,4 @@ button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: tr
     transition-duration: 0.01ms !important;
   }
   .clue { opacity: 1; }
-  .qmark.wait { opacity: 1; }
-  .card-intro { display: none; }
 }
