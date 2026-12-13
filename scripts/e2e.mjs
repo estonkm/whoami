@@ -15,6 +15,22 @@ const browser = await chromium.launch({
 });
 
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+await page.addInitScript(() => {
+  window.__whoami = { plays: [], spoken: [] };
+  const synth = window.speechSynthesis;
+  if (synth && typeof synth.speak === "function") {
+    const speak = synth.speak.bind(synth);
+    synth.speak = (utterance) => {
+      window.__whoami.spoken.push(String(utterance?.text || ""));
+      return speak(utterance);
+    };
+  }
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function playQuestion() {
+    window.__whoami.plays.push(String(this.currentSrc || this.src || ""));
+    return play.apply(this, arguments);
+  };
+});
 page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
 page.on("console", (message) => {
   if (message.type() === "error") errors.push(`console: ${message.text()}`);
@@ -29,6 +45,32 @@ page.on("response", (response) => {
 
 async function overflow() {
   return page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+}
+
+async function playCount() {
+  return page.evaluate(() => window.__whoami.plays.length);
+}
+
+async function expectQuestionBeforeClues(label, playsBefore) {
+  await page.locator("[data-question-cue='on']").waitFor({ timeout: 2500 });
+  const during = await page.evaluate(() => ({
+    phrase: document.querySelector(".card-intro [data-question-phrase]")?.getAttribute("data-question-phrase") || "",
+    clues: document.querySelectorAll(".clue-card").length,
+    plays: window.__whoami.plays.slice(),
+    spoken: window.__whoami.spoken.slice(),
+  }));
+  if (during.phrase !== "Who am I?") errors.push(`${label}: phrase was ${during.phrase || "missing"}`);
+  if (/…|\.\.\./.test(during.phrase)) errors.push(`${label}: ellipsis in the question`);
+  if (during.clues !== 0) errors.push(`${label}: ${during.clues} clue cards showed during Who am I?`);
+  if (during.plays.length <= playsBefore) errors.push(`${label}: question clip did not start`);
+  if (!during.plays.some((src) => src.includes("/audio/who-am-i.mp3"))) {
+    errors.push(`${label}: question clip missing (${during.plays.join(", ") || "none"})`);
+  }
+  if (during.spoken.some((line) => line === "Who" || line === "am" || line.includes("…") || line.includes("..."))) {
+    errors.push(`${label}: question was split (${during.spoken.join(" | ")})`);
+  }
+  await page.locator("[data-question-cue='off']").waitFor({ timeout: 4000 });
+  await page.locator(".clue-card").first().waitFor({ timeout: 4000 });
 }
 
 async function solveRound(label) {
@@ -61,8 +103,10 @@ try {
   if (await overflow()) errors.push("horizontal overflow on title tablet");
   await page.setViewportSize({ width: 1280, height: 800 });
 
+  const playsBeforeOpen = await playCount();
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.locator(".app-shell[data-phase='play']").waitFor({ timeout: 2000 });
+  await expectQuestionBeforeClues("riddle 1", playsBeforeOpen);
   if (await page.getByRole("heading", { name: "Set the stage" }).count()) {
     throw new Error("Play opened a setup screen");
   }
@@ -104,14 +148,20 @@ try {
   await page.locator(".fact").waitFor();
   await page.waitForTimeout(1100);
   await page.screenshot({ path: "/tmp/whoami-reveal.png" });
+  const playsBeforeNext = await playCount();
   await page.getByRole("button", { name: "Next riddle" }).click();
+  await expectQuestionBeforeClues("riddle 2", playsBeforeNext);
+  if ((await page.locator("[data-rid]").getAttribute("data-rid")) === "vaccine") {
+    throw new Error("Next riddle stayed on the opener");
+  }
 
   for (let round = 2; round <= 7; round += 1) await solveRound(`level 1 round ${round}`);
 
   await page.getByRole("heading", { name: /Warm-Up complete/ }).waitFor();
   await page.screenshot({ path: "/tmp/whoami-levelup.png" });
+  const playsBeforeLevel = await playCount();
   await page.getByRole("button", { name: "Play Level 2" }).click();
-  await page.locator(".clue-card").first().waitFor({ timeout: 6000 });
+  await expectQuestionBeforeClues("level 2", playsBeforeLevel);
   if ((await page.locator(".app-shell").getAttribute("data-level")) !== "2") throw new Error("Did not advance to level 2");
   if ((await page.locator("[data-rid]").getAttribute("data-rid")) === "vaccine") throw new Error("Level 2 replayed the opener");
   if ((await page.locator(".clue-card").count()) !== 3) throw new Error("Level 2 did not open with 3 clues");
@@ -119,11 +169,30 @@ try {
 
   await page.getByRole("button", { name: /Level 5, Master Detective/ }).click();
   await page.getByText("Poetic puzzles").waitFor();
+  const playsBeforeFive = await playCount();
   await page.getByRole("button", { name: "Play Level 5" }).click();
+  await expectQuestionBeforeClues("level 5", playsBeforeFive);
   await page.locator("[data-level='5']").waitFor();
-  await page.locator(".clue-card").first().waitFor();
   if ((await page.locator(".clue-card").count()) < 3) throw new Error("Level selector did not start a riddle");
 
+  await page.getByRole("button", { name: "End game" }).click();
+  await page.getByRole("button", { name: "Yes, go home" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).waitFor();
+
+  const playsBeforeMute = await playCount();
+  const spokenBeforeMute = await page.evaluate(() => window.__whoami.spoken.length);
+  await page.getByRole("button", { name: "Sound on" }).click();
+  await page.getByRole("button", { name: "Voice on" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.locator("[data-question-cue='on']").waitFor({ timeout: 2500 });
+  const mutedPhrase = await page.locator(".card-intro [data-question-phrase]").getAttribute("data-question-phrase");
+  if (mutedPhrase !== "Who am I?") errors.push(`muted cue phrase was ${mutedPhrase || "missing"}`);
+  if ((await page.locator(".clue-card").count()) !== 0) errors.push("muted cue showed clues immediately");
+  await page.locator(".clue-card").first().waitFor({ timeout: 4000 });
+  if ((await playCount()) !== playsBeforeMute) errors.push("muted play still started the question clip");
+  if ((await page.evaluate(() => window.__whoami.spoken.length)) !== spokenBeforeMute) {
+    errors.push("muted play still spoke");
+  }
   await page.getByRole("button", { name: "End game" }).click();
   await page.getByRole("button", { name: "Yes, go home" }).click();
   await page.getByRole("button", { name: "Play", exact: true }).waitFor();

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { playCheer, playFanfare, playHint, playIntro, playSoftReveal, playWobble, unlockAudio } from "./audio";
+import { playCheer, playFanfare, playHint, playQuestionMotif, playSoftReveal, playWobble, stopQuestionMotif, unlockAudio } from "./audio";
 import { Scoreboard, SoundDock } from "./components/chrome";
 import { FamilyDrawer } from "./components/FamilyDrawer";
 import { FinaleScreen } from "./components/FinaleScreen";
@@ -13,12 +13,41 @@ import { buildPool, dealLevel, extraCount, nudgeFor, pointsForExtras, starsFor, 
 import { matchesAnswer } from "./match";
 import { mediaPrefs } from "./media";
 import { MediaProvider } from "./media-context";
-import { cancelSpeech, speakLine, speakReveal, speakRound, speakTitle } from "./speech";
+import { cancelQuestionIntro, runQuestionIntro, WHO_AM_I_QUESTION, type QuestionPorts } from "./question";
+import { cancelSpeech, playQuestionClip, primeSpeech, speakClues, speakLine, speakQuestionPhrase, speakReveal, stopQuestionClip } from "./speech";
 import { loadFamily, loadProgress, saveFamily, saveProgress, type Progress } from "./storage";
 import type { FamilyRiddle, GameConfig, Level, Player, Riddle, RoundRecap } from "./types";
 import { levelInfo } from "./types";
 
 type Phase = "title" | "setup" | "handoff" | "play" | "reveal" | "levelup" | "finale";
+
+const questionPorts: QuestionPorts = {
+  stopAudio() {
+    cancelSpeech();
+    stopQuestionClip();
+    stopQuestionMotif();
+  },
+  playMotif() {
+    playQuestionMotif();
+  },
+  playQuestion(phrase, onDone, onFallback) {
+    if (phrase !== WHO_AM_I_QUESTION) {
+      onFallback();
+      return;
+    }
+    primeSpeech();
+    playQuestionClip(onDone, onFallback);
+  },
+  speakQuestion(phrase, onDone) {
+    speakQuestionPhrase(phrase, onDone);
+  },
+  speakClues(lines) {
+    speakClues(lines);
+  },
+  after(ms, fn) {
+    window.setTimeout(fn, ms);
+  },
+};
 
 const QUICK_PLAY: GameConfig = {
   mode: "solo",
@@ -56,6 +85,7 @@ function Game() {
   const [run, setRun] = useState<{ earned: number }[]>([]);
   const [justStars, setJustStars] = useState<1 | 2 | 3>(1);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [holdingClues, setHoldingClues] = useState(false);
   const locked = useRef(false);
   const nudgeRef = useRef<string | null>(null);
   const extrasRef = useRef(0);
@@ -79,11 +109,12 @@ function Game() {
     document.title = titles[phase];
   }, [phase, levelLabel]);
 
-  const playShow = (lines?: string[]) => {
+  const askWhoAmI = (lines?: string[]) => {
     void unlockAudio();
-    playIntro();
-    if (lines?.length) speakRound(lines);
-    else speakTitle();
+    runQuestionIntro(lines ?? [], { voice: mediaPrefs.voice, sound: mediaPrefs.sound }, questionPorts, {
+      onCueStart: () => setHoldingClues(true),
+      onCueEnd: () => setHoldingClues(false),
+    });
   };
 
   const beginRound = (index: number, dealt = rounds) => {
@@ -98,13 +129,14 @@ function Game() {
     setRoundKey((value) => value + 1);
     setPhase("play");
     setConfirmEnd(false);
-    playShow(visibleClues(next.clues, 0).map((clue) => clue.text));
+    askWhoAmI(visibleClues(next.clues, 0).map((clue) => clue.text));
   };
 
   const launch = (nextConfig: GameConfig, keepScores: boolean) => {
     const pool = buildPool(nextConfig, family);
     const dealt = dealLevel(pool);
     if (!dealt.length) return;
+    cancelQuestionIntro();
     const roster = keepScores
       ? players
       : nextConfig.mode === "solo"
@@ -171,7 +203,7 @@ function Game() {
       },
     ]);
     setPhase("reveal");
-    cancelSpeech();
+    cancelQuestionIntro();
     if (correct) playCheer();
     else playSoftReveal();
     if (mediaPrefs.voice) speakReveal(riddle.answer, riddle.fact);
@@ -211,6 +243,7 @@ function Game() {
   };
 
   const continueGame = () => {
+    cancelQuestionIntro();
     const next = roundIndex + 1;
     if (next >= rounds.length) {
       const earned = run.reduce((sum, item) => sum + item.earned, 0);
@@ -244,7 +277,7 @@ function Game() {
   };
 
   const goHome = () => {
-    cancelSpeech();
+    cancelQuestionIntro();
     locked.current = false;
     setConfirmEnd(false);
     setPhase("title");
@@ -320,7 +353,7 @@ function Game() {
           onLevel={(nextLevel) => launch({ ...QUICK_PLAY, level: nextLevel }, false)}
           onSetup={() => setPhase("setup")}
           onFamily={() => setFamilyOpen(true)}
-          onIntro={() => playShow()}
+          onIntro={() => askWhoAmI()}
         />
       )}
       {phase === "setup" && (
@@ -348,7 +381,8 @@ function Game() {
           flipped={phase === "reveal"}
           correct={last?.correct ?? false}
           earned={last?.earned ?? 0}
-          onHear={() => playShow(clues.map((clue) => clue.text))}
+          showCue={phase === "play" && holdingClues}
+          onHear={() => askWhoAmI(clues.map((clue) => clue.text))}
           onExtra={useExtra}
           onType={guessText}
           onVoice={guessVoice}

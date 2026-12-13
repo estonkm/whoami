@@ -2,7 +2,6 @@ import { mediaPrefs } from "./media";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let noise: AudioBuffer | null = null;
 
 function ensure(): AudioContext | null {
   const AC = window.AudioContext ?? window.webkitAudioContext;
@@ -49,16 +48,6 @@ export async function unlockAudio(): Promise<boolean> {
   }
 }
 
-function noiseBuffer(context: AudioContext): AudioBuffer {
-  if (noise && noise.sampleRate === context.sampleRate) return noise;
-  const length = Math.floor(context.sampleRate * 0.25);
-  const buffer = context.createBuffer(1, length, context.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
-  noise = buffer;
-  return buffer;
-}
-
 function tone(
   context: AudioContext,
   destination: AudioNode,
@@ -68,12 +57,14 @@ function tone(
   type: OscillatorType,
   peak: number,
   slideTo?: number,
+  bucket?: OscillatorNode[],
 ): void {
   const osc = context.createOscillator();
   const gain = context.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(Math.max(40, freq), when);
   if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), when + dur);
+  if (bucket) bucket.push(osc);
   gain.gain.setValueAtTime(0.0001, when);
   gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak), when + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
@@ -81,23 +72,6 @@ function tone(
   gain.connect(destination);
   osc.start(when);
   osc.stop(when + dur + 0.03);
-}
-
-function snare(context: AudioContext, destination: AudioNode, when: number, peak: number): void {
-  const source = context.createBufferSource();
-  source.buffer = noiseBuffer(context);
-  const filter = context.createBiquadFilter();
-  filter.type = "highpass";
-  filter.frequency.value = 1400;
-  const gain = context.createGain();
-  gain.gain.setValueAtTime(0.0001, when);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak), when + 0.008);
-  gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.07);
-  source.connect(filter);
-  filter.connect(gain);
-  gain.connect(destination);
-  source.start(when);
-  source.stop(when + 0.08);
 }
 
 function bell(context: AudioContext, destination: AudioNode, when: number, freq: number, peak: number): void {
@@ -119,20 +93,31 @@ function play(build: (context: AudioContext, destination: AudioNode, when: numbe
   }
 }
 
-/** Suspense drumroll that blooms into a bright chime. */
-export function playIntro(): void {
-  play((context, destination, when) => {
-    const hits = 18;
-    let cursor = when;
-    for (let i = 0; i < hits; i++) {
-      const k = i / (hits - 1);
-      const gap = 0.125 - k * 0.08;
-      snare(context, destination, cursor, 0.08 + k * 0.1);
-      tone(context, destination, cursor, 196 - k * 50, 0.09, "sine", 0.16 + k * 0.08, 90);
-      cursor += gap;
+let motifOscs: OscillatorNode[] = [];
+
+export function stopQuestionMotif(): void {
+  const now = ctx?.currentTime ?? 0;
+  const dying = motifOscs;
+  motifOscs = [];
+  for (const osc of dying) {
+    try {
+      osc.stop(now);
+    } catch {
+      /* already stopped */
     }
-    const chord = [523.25, 659.25, 783.99, 1046.5];
-    chord.forEach((freq, index) => bell(context, destination, cursor + index * 0.08, freq, 0.22));
+  }
+}
+
+/** A quiet upward chime that lifts with the spoken question mark. */
+export function playQuestionMotif(): void {
+  stopQuestionMotif();
+  play((context, destination, when) => {
+    const bucket: OscillatorNode[] = [];
+    tone(context, destination, when, 392, 0.2, "sine", 0.045, 440, bucket);
+    tone(context, destination, when + 0.14, 523.25, 0.22, "sine", 0.05, 622.25, bucket);
+    tone(context, destination, when + 0.28, 698.46, 0.4, "sine", 0.07, 1046.5, bucket);
+    tone(context, destination, when + 0.32, 1318.5, 0.22, "triangle", 0.018, undefined, bucket);
+    motifOscs = bucket;
   });
 }
 

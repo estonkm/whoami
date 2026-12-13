@@ -1,4 +1,5 @@
 import { mediaPrefs } from "./media";
+import { questionUtterance, WHO_AM_I_QUESTION } from "./question";
 
 interface SpeechStep {
   text: string;
@@ -9,6 +10,35 @@ interface SpeechStep {
 
 let token = 0;
 let chosen: SpeechSynthesisVoice | null = null;
+let clip: HTMLAudioElement | null = null;
+let clipToken = 0;
+
+const ROBOTIC = /espeak|robot|compact|zarvox|bad news|bells|boing|whisper|trinoids|albert|bahh/i;
+
+/** Higher is warmer and more natural. Robotic system voices sink to the bottom. */
+export function voiceScore(voice: { name: string; lang: string }): number {
+  if (ROBOTIC.test(voice.name)) return -100;
+  const lang = voice.lang.toLowerCase();
+  let score = lang.startsWith("en") ? 20 : 0;
+  if (lang === "en-us" || lang === "en-gb") score += 4;
+  const ranked: RegExp[] = [
+    /neural|natural|premium|enhanced/i,
+    /jenny|aria|samantha|ava|emma|michelle|sonia|libby/i,
+    /google uk english female|google us english|microsoft zira|serena|karen|moira|fiona/i,
+    /female/i,
+  ];
+  ranked.forEach((pattern, index) => {
+    if (pattern.test(voice.name)) score += (ranked.length - index) * 8;
+  });
+  return score;
+}
+
+export function preferSpokenVoice<T extends { name: string; lang: string }>(voices: T[]): T | null {
+  const english = voices.filter((voice) => voice.lang.toLowerCase().startsWith("en"));
+  const pool = english.length ? english : voices;
+  if (!pool.length) return null;
+  return [...pool].sort((a, b) => voiceScore(b) - voiceScore(a))[0] ?? null;
+}
 
 function synth(): SpeechSynthesis | null {
   if (typeof window === "undefined" || !window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") {
@@ -28,13 +58,7 @@ export function canListen(): boolean {
 function chooseVoice(synthesis: SpeechSynthesis): SpeechSynthesisVoice | null {
   const voices = synthesis.getVoices();
   if (!voices.length) return chosen;
-  const english = voices.filter((voice) => voice.lang.toLowerCase().startsWith("en"));
-  const pool = english.length ? english : voices;
-  chosen =
-    pool.find((voice) => /samantha|google uk english female|google us english|natural|aria|jenny/i.test(voice.name)) ??
-    pool.find((voice) => /female/i.test(voice.name)) ??
-    pool[0] ??
-    null;
+  chosen = preferSpokenVoice(voices);
   return chosen;
 }
 
@@ -54,9 +78,106 @@ export function cancelSpeech(): void {
   }
 }
 
-function speakSteps(steps: SpeechStep[]): void {
+function clipSource(): string {
+  return `${import.meta.env.BASE_URL}audio/who-am-i.mp3`;
+}
+
+export function preloadQuestionClip(): void {
+  if (typeof Audio === "undefined") return;
+  if (!clip) {
+    clip = new Audio(clipSource());
+    clip.preload = "auto";
+  }
+}
+
+export function syncQuestionClipVolume(): void {
+  if (!clip) return;
+  clip.volume = Math.min(1, Math.max(0, mediaPrefs.volume));
+}
+
+export function stopQuestionClip(): void {
+  clipToken += 1;
+  if (!clip) return;
+  clip.onended = null;
+  clip.onerror = null;
+  try {
+    clip.pause();
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Unlocks speech synthesis during the click that starts a riddle, so later clue lines are allowed to play. */
+export function primeSpeech(): void {
   const synthesis = synth();
   if (!synthesis || !mediaPrefs.voice || mediaPrefs.volume <= 0.001) return;
+  try {
+    synthesis.resume();
+    const primer = new SpeechSynthesisUtterance(" ");
+    primer.volume = 0;
+    primer.rate = 2;
+    primer.lang = "en-US";
+    synthesis.speak(primer);
+  } catch {
+    /* Speech is optional. */
+  }
+}
+
+export function playQuestionClip(onDone: () => void, onFail: () => void): void {
+  if (!mediaPrefs.voice || mediaPrefs.volume <= 0.001) {
+    onFail();
+    return;
+  }
+  preloadQuestionClip();
+  if (!clip) {
+    onFail();
+    return;
+  }
+  const mine = ++clipToken;
+  clip.onended = null;
+  clip.onerror = null;
+  try {
+    clip.pause();
+  } catch {
+    /* ignore */
+  }
+  syncQuestionClipVolume();
+  const finish = () => {
+    if (mine === clipToken) onDone();
+  };
+  const fail = () => {
+    if (mine === clipToken) onFail();
+  };
+  clip.onended = finish;
+  clip.onerror = fail;
+  try {
+    clip.currentTime = 0;
+  } catch {
+    /* The element may not have metadata yet. play() still starts at the beginning. */
+  }
+  let pending: Promise<void> | void;
+  try {
+    pending = clip.play();
+  } catch {
+    fail();
+    return;
+  }
+  if (pending && typeof pending.catch === "function") {
+    void pending.catch((error: unknown) => {
+      if (mine !== clipToken) return;
+      const name = error instanceof DOMException ? error.name : "";
+      if (name === "AbortError") return;
+      fail();
+    });
+  }
+}
+
+function speakSteps(steps: SpeechStep[], onDone?: () => void): void {
+  const synthesis = synth();
+  if (!synthesis || !mediaPrefs.voice || mediaPrefs.volume <= 0.001) {
+    onDone?.();
+    return;
+  }
   const mine = ++token;
   try {
     synthesis.cancel();
@@ -66,7 +187,10 @@ function speakSteps(steps: SpeechStep[]): void {
   const utter = (index: number) => {
     if (mine !== token || !mediaPrefs.voice) return;
     const step = steps[index];
-    if (!step) return;
+    if (!step) {
+      onDone?.();
+      return;
+    }
     try {
       const utterance = new SpeechSynthesisUtterance(step.text);
       utterance.rate = step.rate;
@@ -75,46 +199,40 @@ function speakSteps(steps: SpeechStep[]): void {
       utterance.lang = "en-US";
       const voice = chooseVoice(synthesis);
       if (voice) utterance.voice = voice;
-      utterance.onend = () => {
-        window.setTimeout(() => utter(index + 1), step.gap);
+      const next = () => {
+        if (mine !== token) return;
+        if (index + 1 >= steps.length) onDone?.();
+        else window.setTimeout(() => utter(index + 1), step.gap);
       };
-      utterance.onerror = () => {
-        window.setTimeout(() => utter(index + 1), step.gap);
-      };
+      utterance.onend = next;
+      utterance.onerror = next;
       synthesis.speak(utterance);
     } catch {
-      /* Speech is optional. */
+      onDone?.();
     }
   };
   utter(0);
 }
 
-const TITLE_STEPS: SpeechStep[] = [
-  { text: "Who", rate: 0.72, pitch: 0.82, gap: 420 },
-  { text: "am", rate: 0.7, pitch: 0.9, gap: 420 },
-  { text: "I?", rate: 0.66, pitch: 0.96, gap: 0 },
-];
-
-export function speakTitle(): void {
-  speakSteps(TITLE_STEPS);
+export function speakQuestionPhrase(phrase: string = WHO_AM_I_QUESTION, onDone?: () => void): void {
+  const uttered = questionUtterance(phrase || WHO_AM_I_QUESTION);
+  speakSteps([{ text: uttered.text, rate: uttered.rate, pitch: uttered.pitch, gap: 0 }], onDone);
 }
 
-export function speakRound(clue: string | string[]): void {
+export function speakClues(clue: string | string[]): void {
   const lines = (Array.isArray(clue) ? clue : [clue])
     .map((line) => line.replace(/\s+/g, " ").trim().slice(0, 220))
     .filter(Boolean)
     .slice(0, 6);
-  speakSteps([
-    { text: "Who", rate: 0.72, pitch: 0.82, gap: 380 },
-    { text: "am", rate: 0.7, pitch: 0.9, gap: 380 },
-    { text: "I?", rate: 0.66, pitch: 0.96, gap: 640 },
-    ...lines.map((line, index) => ({
+  if (!lines.length) return;
+  speakSteps(
+    lines.map((line, index) => ({
       text: line,
       rate: 0.92,
       pitch: 1.04,
       gap: index === lines.length - 1 ? 0 : 420,
     })),
-  ]);
+  );
 }
 
 export function speakReveal(answer: string, fact: string): void {

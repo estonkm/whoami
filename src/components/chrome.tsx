@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import type { AvatarId, Player } from "../types";
 import { useMedia } from "../media-context";
+import { WHO_AM_I_QUESTION } from "../question";
+import type { AvatarId, Player } from "../types";
 
 const COLORS: Record<AvatarId, string> = {
   fox: "#f4a261",
@@ -179,11 +180,13 @@ function VoiceIcon({ muted }: { muted: boolean }) {
 
 export function WhoAmIDrama({ animate, compact = false }: { animate: boolean; compact?: boolean }) {
   return (
-    <span className={`drama ${compact ? "compact" : ""} ${animate ? "play" : ""}`}>
+    <span
+      className={`drama ${compact ? "compact" : ""} ${animate ? "play" : ""}`}
+      data-question-phrase={WHO_AM_I_QUESTION}
+      aria-label={WHO_AM_I_QUESTION}
+    >
       <span className="word w1">Who</span>
-      <span className="ellipsis e1">…</span>
       <span className="word w2">am</span>
-      <span className="ellipsis e2">…</span>
       <span className="i-group">
         <span className="word w3">I</span>
         <span className="word wq">?</span>
