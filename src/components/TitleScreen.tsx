@@ -27,7 +27,7 @@ export function TitleScreen({ onPlay, onFamily, onIntro }: { onPlay: () => void;
         </button>
       </h1>
       <p className="tap-hint">Tap the title for the drumroll and the voice.</p>
-      <p className="tagline">Riddles for kids and the grown-ups who cheer them on.</p>
+      <p className="tagline">Picture the clues, then say what you see or type your guess.</p>
       <div className="title-actions">
         <button type="button" className="btn primary xl" onClick={onPlay}>
           Play
@@ -38,10 +38,10 @@ export function TitleScreen({ onPlay, onFamily, onIntro }: { onPlay: () => void;
       </div>
       <ol className="how">
         <li>
-          <span>1</span>Hear a clue
+          <span>1</span>Hear the clues
         </li>
         <li>
-          <span>2</span>Guess three ways
+          <span>2</span>Say it or type it
         </li>
         <li>
           <span>3</span>Flip the card

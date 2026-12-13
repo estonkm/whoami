@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Illustration } from "../art";
+import { ClueIllustration } from "../clue-art";
 import { BulbIcon, Confetti, MicIcon, usePrefersReducedMotion, WhoAmIDrama } from "./chrome";
 import { canListen, createRecognizer } from "../speech";
-import type { Riddle } from "../types";
+import type { PicturedLine, Riddle } from "../types";
 import { CATEGORY_LABEL } from "../types";
 
 export function RoundStage({
@@ -10,7 +11,7 @@ export function RoundStage({
   worth,
   hintsUsed,
   shownHints,
-  pictures,
+  announceKey,
   shakeKey,
   feedback,
   flipped,
@@ -20,7 +21,6 @@ export function RoundStage({
   onHint,
   onType,
   onVoice,
-  onPicture,
   onStump,
   onContinue,
   continueLabel,
@@ -28,8 +28,8 @@ export function RoundStage({
   riddle: Riddle;
   worth: number;
   hintsUsed: number;
-  shownHints: string[];
-  pictures: Riddle[] | null;
+  shownHints: PicturedLine[];
+  announceKey: number;
   shakeKey: number;
   feedback: string;
   flipped: boolean;
@@ -39,7 +39,6 @@ export function RoundStage({
   onHint: () => void;
   onType: (text: string) => void;
   onVoice: (candidates: string[]) => void;
-  onPicture: (id: string) => void;
   onStump: () => void;
   onContinue: () => void;
   continueLabel: string;
@@ -49,9 +48,8 @@ export function RoundStage({
   const [animate, setAnimate] = useState(false);
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
-  const [misses, setMisses] = useState<string[]>([]);
-  const [shakingPic, setShakingPic] = useState<string | null>(null);
   const [confirmStump, setConfirmStump] = useState(false);
+  const [shownBeats, setShownBeats] = useState(0);
   const [listening, setListening] = useState(false);
   const [wobbling, setWobbling] = useState(false);
   const [shownPoints, setShownPoints] = useState(0);
@@ -73,6 +71,22 @@ export function RoundStage({
       }
     };
   }, [reduced]);
+
+  useEffect(() => {
+    if (reduced) {
+      setShownBeats(riddle.beats.length);
+      return;
+    }
+    setShownBeats(0);
+    const timers = riddle.beats.map((_, index) =>
+      window.setTimeout(() => {
+        setShownBeats((current) => Math.max(current, index + 1));
+      }, 1650 + index * 700),
+    );
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer);
+    };
+  }, [announceKey, reduced, riddle]);
 
   useEffect(() => {
     if (!shakeKey || flipped) return;
@@ -111,7 +125,7 @@ export function RoundStage({
     setNote("");
     const rec = createRecognizer();
     if (!rec || !canListen()) {
-      setNote("This browser can't hear guesses yet. Pictures and typing still work!");
+      setNote("This browser can't hear guesses yet. You can type your guess!");
       return;
     }
     recRef.current = rec;
@@ -138,10 +152,10 @@ export function RoundStage({
         return;
       }
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        setNote("The microphone is shy. You can type a guess or tap a picture.");
+        setNote("The microphone is shy. You can type your guess.");
         return;
       }
-      setNote("Let's use pictures or typing for this guess.");
+      setNote("Let's type this guess.");
     };
     rec.onend = () => {
       if (mounted.current) setListening(false);
@@ -151,21 +165,14 @@ export function RoundStage({
       setListening(true);
     } catch {
       setListening(false);
-      setNote("This browser can't hear guesses yet. Pictures and typing still work!");
+      setNote("This browser can't hear guesses yet. You can type your guess!");
     }
   };
 
-  const submitPicture = (id: string) => {
-    if (misses.includes(id) || flipped) return;
-    onPicture(id);
-    if (id !== riddle.id) {
-      setMisses((prev) => [...prev, id]);
-      setShakingPic(id);
-    }
-  };
+  const visibleBeats = riddle.beats.slice(0, shownBeats);
 
   return (
-    <div className="play-layout" data-rid={riddle.id} data-worth={worth}>
+    <div className={`play-layout${flipped ? " is-revealed" : ""}`} data-rid={riddle.id} data-worth={worth}>
       {flipped && correct && <Confetti show />}
       <div className="stage-column">
         <div className={`mystery ${wobbling ? "wobble" : ""}`}>
@@ -190,7 +197,30 @@ export function RoundStage({
         </div>
         {!flipped && (
           <>
-            <p className="clue">{riddle.clue}</p>
+            <p className="clue" hidden={shownBeats === 0}>
+              {riddle.clue}
+            </p>
+          </>
+        )}
+      </div>
+      {!flipped && visibleBeats.length > 0 && (
+        <div className="clue-strip" role="list" aria-label="Clue pictures">
+          {visibleBeats.map((beat, index) => (
+            <figure className="clue-card" role="listitem" key={`${beat.artId}-${index}`} data-clue-art={beat.artId}>
+              {beat.artId ? (
+                <ClueIllustration artId={beat.artId} />
+              ) : (
+                <div className="clue-fallback" aria-hidden="true">
+                  {index + 1}
+                </div>
+              )}
+              <figcaption>{beat.text}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      {!flipped && (
+        <div className="hint-block">
             <button type="button" className="hear" onClick={onHear}>
               Hear it again
             </button>
@@ -221,16 +251,22 @@ export function RoundStage({
             {shownHints.length > 0 && (
               <ul className="hint-list">
                 {shownHints.map((hint, index) => (
-                  <li key={hint}>
-                    <strong>Hint {index + 1}</strong>
-                    {hint}
+                  <li key={`${hint.text}-${index}`}>
+                    {hint.artId ? (
+                      <span className="hint-icon">
+                        <ClueIllustration artId={hint.artId} />
+                      </span>
+                    ) : null}
+                    <span>
+                      <strong>Hint {index + 1}</strong>
+                      {hint.text}
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
-          </>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className={flipped ? "reveal-aside" : "guess-column"}>
         {flipped ? (
@@ -245,27 +281,7 @@ export function RoundStage({
           </div>
         ) : (
           <>
-            <p className="guess-help">Tap a picture, say it, or type it.</p>
-            {pictures ? (
-              <div className="pics">
-                {pictures.map((choice, index) => (
-                  <button
-                    key={choice.id}
-                    type="button"
-                    className={`pic ${misses.includes(choice.id) ? "miss" : ""} ${shakingPic === choice.id ? "shake" : ""}`}
-                    data-choice={choice.id}
-                    aria-label={`Picture choice ${index + 1}`}
-                    disabled={misses.includes(choice.id)}
-                    onClick={() => submitPicture(choice.id)}
-                    onAnimationEnd={() => setShakingPic((current) => (current === choice.id ? null : current))}
-                  >
-                    <Illustration artId={choice.artId} letter={choice.answer.slice(0, 1)} />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="note">Family riddles are guessed by saying or typing. You know this one best!</p>
-            )}
+            <p className="guess-help">Say it, or type your guess.</p>
             <button type="button" className={`say ${listening ? "listening" : ""}`} onClick={startListening}>
               <MicIcon />
               {listening ? "Listening…" : "Say it"}
@@ -281,8 +297,8 @@ export function RoundStage({
               }}
             >
               <input
-                aria-label="Type a guess"
-                placeholder="Type a guess…"
+                aria-label="Type your guess"
+                placeholder="Type your guess…"
                 value={text}
                 maxLength={80}
                 autoCapitalize="none"

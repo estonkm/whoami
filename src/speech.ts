@@ -100,7 +100,7 @@ export function speakTitle(): void {
 }
 
 export function speakRound(clue: string): void {
-  const line = clue.replace(/\s+/g, " ").trim().slice(0, 280);
+  const line = clue.replace(/\s+/g, " ").trim().slice(0, 420);
   speakSteps([
     { text: "Who", rate: 0.72, pitch: 0.82, gap: 380 },
     { text: "am", rate: 0.7, pitch: 0.9, gap: 380 },

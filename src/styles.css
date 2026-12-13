@@ -22,7 +22,7 @@
 
 * { box-sizing: border-box; }
 html, body, #root { min-height: 100%; }
-html, body { margin: 0; overflow-x: hidden; }
+html, body { margin: 0; overflow-x: clip; }
 html { scroll-padding-top: 88px; }
 body {
   min-height: 100vh;
@@ -40,7 +40,7 @@ body {
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
-button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button, .say { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .sr-only {
   position: absolute;
@@ -363,14 +363,32 @@ button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: tr
 
 .play-layout {
   display: grid;
-  gap: 16px;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "card"
+    "clue"
+    "pictures"
+    "hints"
+    "guess";
 }
+.play-layout.is-revealed {
+  grid-template-areas:
+    "card"
+    "guess";
+}
+.stage-column { display: contents; }
 .mystery {
+  grid-area: card;
   width: min(100%, 420px);
   height: min(86vw, 390px);
-  margin: 0 auto 12px;
+  margin: 0 auto;
   scroll-margin-top: 88px;
 }
+.clue { grid-area: clue; }
+.clue-strip { grid-area: pictures; }
+.hint-block { grid-area: hints; }
+.guess-column, .reveal-aside { grid-area: guess; }
 .flip-scene { height: 100%; perspective: 1400px; transform-style: preserve-3d; }
 .flip-inner {
   position: relative;
@@ -502,28 +520,62 @@ button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: tr
 .worth.pop { animation: pop 0.35s ease; }
 .hint-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
 .hint-list li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
   background: #fff1c2;
   border-radius: 14px;
-  padding: 10px 12px;
+  padding: 8px 12px 8px 8px;
   font-weight: 700;
 }
-.hint-list strong { display: block; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: #9a6b12; }
-
-.guess-column, .reveal-aside { display: grid; gap: 12px; align-content: start; }
-.guess-help { margin: 0; font-weight: 800; }
-.pics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pic {
-  border: 0;
-  padding: 0;
-  border-radius: 22px;
+.hint-icon {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 12px;
   overflow: hidden;
   background: white;
-  aspect-ratio: 1;
-  box-shadow: 0 10px 22px rgba(20, 10, 40, 0.14);
 }
-.pic .illustration { width: 100%; height: 100%; display: block; }
-.pic.miss { filter: grayscale(0.85); opacity: 0.5; }
-.pic.shake { animation: wobble 0.5s ease; }
+.hint-icon .illustration { width: 100%; height: 100%; display: block; }
+.hint-list strong { display: block; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: #9a6b12; }
+
+.clue-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.clue-card {
+  margin: 0;
+  min-width: 0;
+  background: white;
+  color: var(--ink);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 10px 22px rgba(20, 10, 40, 0.16);
+  animation: clueIn 0.5s ease both;
+}
+.clue-card .illustration { width: 100%; aspect-ratio: 1; height: auto; display: block; }
+.clue-card figcaption {
+  padding: 8px 8px 10px;
+  font-weight: 800;
+  font-size: 0.86rem;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+.clue-fallback {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #fff3bf, #f4a261);
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 2rem;
+}
+.guess-column, .reveal-aside { display: grid; gap: 12px; align-content: start; }
+.guess-help { margin: 0; font-weight: 800; }
 .say {
   position: relative;
   width: 100%;
@@ -628,7 +680,7 @@ button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: tr
   margin-top: 10px;
   box-shadow: inset 0 0 0 2px #ead7b0;
 }
-.player-card label, .field span { display: block; font-weight: 800; margin-bottom: 6px; }
+.player-card label, .field span, .field label { display: block; font-weight: 800; margin-bottom: 6px; }
 .player-card input, .field input, .field textarea, .field select {
   width: 100%;
   border-radius: 12px;
@@ -726,6 +778,45 @@ button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: tr
 .drawer-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 .two { display: grid; gap: 8px; }
 .inline-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.icon-choose {
+  margin-top: 8px;
+  min-height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: white;
+  color: var(--ink);
+  font-weight: 800;
+  box-shadow: inset 0 0 0 2px #ead7b0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+}
+.icon-choose .illustration { width: 44px; height: 44px; border-radius: 10px; }
+.icon-tray {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.icon-tray button {
+  border: 0;
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+  aspect-ratio: 1;
+  box-shadow: inset 0 0 0 2px #ead7b0;
+}
+.icon-tray button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--coral); }
+.icon-tray .illustration { width: 100%; height: 100%; display: block; }
+.icon-none {
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ink);
+}
 
 .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 25; }
 .confetti i {
@@ -774,6 +865,10 @@ button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: tr
 @keyframes fall {
   to { transform: translateY(105vh) rotate(360deg); opacity: 0.9; }
 }
+@keyframes clueIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
 
 @media (min-width: 800px) {
   .drawer {
@@ -787,9 +882,19 @@ button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: tr
   .two { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 960px) {
-  .play-layout { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 28px; align-items: start; }
-  .mystery { height: 460px; }
-  .guess-column, .reveal-aside { position: sticky; top: 84px; }
+  .play-layout {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    grid-template-areas:
+      "card pictures"
+      "clue guess"
+      "hints guess";
+    gap: 16px 28px;
+    align-items: start;
+  }
+  .play-layout.is-revealed { grid-template-areas: "card guess"; }
+  .mystery { height: 360px; width: 100%; }
+  .clue-card .illustration { height: 168px; aspect-ratio: auto; }
+  .guess-column, .reveal-aside { position: sticky; top: 96px; }
   .app-shell { padding-left: 28px; padding-right: 28px; }
 }
 @media (max-width: 420px) {

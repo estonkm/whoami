@@ -501,6 +501,22 @@ function Pillow() {
   );
 }
 
+function Vaccine() {
+  return (
+    <Scene id="vaccine" from="#e7fbf6" to="#8ecae6">
+      <rect x="78" y="36" width="44" height="96" rx="16" fill="#f8f9fa" stroke="#0f8f86" strokeWidth="4" />
+      <rect x="86" y="48" width="28" height="58" rx="8" fill="#caf0f8" />
+      <rect x="92" y="78" width="16" height="22" rx="4" fill="#48cae4" />
+      <rect x="90" y="22" width="20" height="18" rx="6" fill="#0f8f86" />
+      <path d="M100 132v18" stroke="#94a3b8" strokeWidth="4" strokeLinecap="round" />
+      <path d="M100 146v10" stroke="#cbd5e1" strokeWidth="2" strokeLinecap="round" />
+      <path d="M132 58c10 2 16 10 14 18-8-2-14-8-14-18z" fill="#ff8fab" />
+      <circle cx="48" cy="78" r="16" fill="#ffd166" />
+      <path d="M48 70v16M40 78h16" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+    </Scene>
+  );
+}
+
 function Candle() {
   return (
     <Scene id="candle" from="#2b2d42" to="#4a4063">
@@ -565,6 +581,7 @@ const ARTS: Record<string, (props: ArtProps) => ReactNode> = {
   balloon: Balloon,
   pillow: Pillow,
   candle: Candle,
+  vaccine: Vaccine,
   monogram: Monogram,
 };
 

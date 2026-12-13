@@ -7,14 +7,13 @@ import { HandoffScreen } from "./components/HandoffScreen";
 import { RoundStage } from "./components/RoundStage";
 import { SetupScreen } from "./components/SetupScreen";
 import { TitleScreen } from "./components/TitleScreen";
-import { buildPool, dealRiddles, nudgeFor, pictureChoices, pointsForHints } from "./game";
+import { buildPool, dealRiddles, nudgeFor, pointsForHints } from "./game";
 import { matchesAnswer } from "./match";
-import { STARTER_RIDDLES } from "./riddles";
 import { mediaPrefs } from "./media";
 import { MediaProvider } from "./media-context";
 import { cancelSpeech, speakLine, speakReveal, speakRound, speakTitle } from "./speech";
 import { loadFamily, saveFamily } from "./storage";
-import type { FamilyRiddle, GameConfig, Player, Riddle, RoundRecap } from "./types";
+import type { FamilyRiddle, GameConfig, PicturedLine, Player, Riddle, RoundRecap } from "./types";
 
 type Phase = "title" | "setup" | "handoff" | "play" | "reveal" | "finale";
 
@@ -36,8 +35,8 @@ function Game() {
   const [roundIndex, setRoundIndex] = useState(0);
   const [roundKey, setRoundKey] = useState(0);
   const [hintsUsed, setHintsUsed] = useState(0);
-  const [shownHints, setShownHints] = useState<string[]>([]);
-  const [pictures, setPictures] = useState<Riddle[] | null>(null);
+  const [shownHints, setShownHints] = useState<PicturedLine[]>([]);
+  const [announceKey, setAnnounceKey] = useState(0);
   const [nudge, setNudge] = useState("");
   const [shakeKey, setShakeKey] = useState(0);
   const [last, setLast] = useState<{ correct: boolean; earned: number } | null>(null);
@@ -66,6 +65,7 @@ function Game() {
   const playShow = (clue?: string) => {
     void unlockAudio();
     playIntro();
+    setAnnounceKey((value) => value + 1);
     if (clue) speakRound(clue);
     else speakTitle();
   };
@@ -80,7 +80,6 @@ function Game() {
     setShownHints([]);
     setNudge("");
     setLast(null);
-    setPictures(pictureChoices(next, STARTER_RIDDLES));
     setRoundKey((value) => value + 1);
     setPhase("play");
     setConfirmEnd(false);
@@ -168,12 +167,6 @@ function Game() {
     if (!cleaned.length) return;
     if (cleaned.some((item) => matches(item, riddle))) finish(true);
     else wrong(`I heard “${cleaned[0].slice(0, 80)}”.`);
-  };
-
-  const guessPicture = (id: string) => {
-    if (!riddle || locked.current) return;
-    if (id === riddle.id) finish(true);
-    else wrong("Not that picture.");
   };
 
   const useHint = () => {
@@ -277,7 +270,7 @@ function Game() {
           worth={pointsForHints(hintsUsed)}
           hintsUsed={hintsUsed}
           shownHints={shownHints}
-          pictures={pictures}
+          announceKey={announceKey}
           shakeKey={shakeKey}
           feedback={nudge}
           flipped={phase === "reveal"}
@@ -287,7 +280,6 @@ function Game() {
           onHint={useHint}
           onType={guessText}
           onVoice={guessVoice}
-          onPicture={guessPicture}
           onStump={() => finish(false)}
           onContinue={continueGame}
           continueLabel={roundIndex + 1 >= rounds.length ? "See the finale" : config?.mode === "pass" ? `Pass to ${players[(roundIndex + 1) % players.length]?.name ?? "the next player"}` : "Next riddle"}

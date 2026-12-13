@@ -1,15 +1,24 @@
 export type Tier = "easy" | "medium" | "tricky";
 export type Category = "animals" | "nature" | "space" | "everyday";
 
+/** A line of the riddle paired with a picture of the clue, never the answer. */
+export interface PicturedLine {
+  text: string;
+  artId: string;
+}
+
 export interface Riddle {
   id: string;
   answer: string;
   aliases: string[];
+  /** Full line read aloud after the “Who… am… I?” intro. */
   clue: string;
-  hints: string[];
+  beats: PicturedLine[];
+  hints: PicturedLine[];
   fact: string;
   tier: Tier;
   category: Category;
+  /** Illustration of the answer, shown only on the flip. */
   artId: string;
   illustrated: boolean;
 }
@@ -17,7 +26,7 @@ export interface Riddle {
 export interface FamilyRiddle {
   id: string;
   answer: string;
-  clue: string;
+  beats: PicturedLine[];
   hints: string[];
   fact: string;
   tier: Tier;
