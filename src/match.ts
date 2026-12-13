@@ -53,11 +53,13 @@ export function levenshtein(a: string, b: string): number {
 
 function isClose(a: string, b: string): boolean {
   if (a === b) return true;
+  const shorter = Math.min(a.length, b.length);
   const longer = Math.max(a.length, b.length);
-  if (longer <= 3) return false;
-  if (Math.abs(a.length - b.length) > 2) return false;
+  // Short words stay exact so "wind" does not swallow "window", and "toot" does not swallow "tooth".
+  if (shorter < 6) return false;
+  if (longer - shorter > 2) return false;
   const distance = levenshtein(a, b);
-  const limit = longer <= 5 ? 1 : 2;
+  const limit = longer <= 8 ? 1 : 2;
   return distance > 0 && distance <= limit;
 }
 

@@ -1,7 +1,23 @@
 import { useEffect, useState } from "react";
+import { LevelBar } from "./LevelBar";
 import { WhoAmIDrama } from "./chrome";
+import type { Level } from "../types";
 
-export function TitleScreen({ onPlay, onFamily, onIntro }: { onPlay: () => void; onFamily: () => void; onIntro: () => void }) {
+export function TitleScreen({
+  stars,
+  onPlay,
+  onLevel,
+  onSetup,
+  onFamily,
+  onIntro,
+}: {
+  stars: Partial<Record<Level, number>>;
+  onPlay: () => void;
+  onLevel: (level: Level) => void;
+  onSetup: () => void;
+  onFamily: () => void;
+  onIntro: () => void;
+}) {
   const [animate, setAnimate] = useState(false);
 
   useEffect(() => {
@@ -32,16 +48,21 @@ export function TitleScreen({ onPlay, onFamily, onIntro }: { onPlay: () => void;
         <button type="button" className="btn primary xl" onClick={onPlay}>
           Play
         </button>
+        <button type="button" className="btn ghost xl" onClick={onSetup}>
+          Play with friends
+        </button>
         <button type="button" className="btn ghost xl" onClick={onFamily}>
           Family Riddles
         </button>
       </div>
+      <p className="tap-hint">Starts at Level 1, Warm-Up. Jump ahead whenever you like.</p>
+      <LevelBar stars={stars} onChoose={onLevel} />
       <ol className="how">
         <li>
-          <span>1</span>Hear a clue
+          <span>1</span>See three clues
         </li>
         <li>
-          <span>2</span>Guess three ways
+          <span>2</span>Say it or type it
         </li>
         <li>
           <span>3</span>Flip the card

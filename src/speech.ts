@@ -99,13 +99,21 @@ export function speakTitle(): void {
   speakSteps(TITLE_STEPS);
 }
 
-export function speakRound(clue: string): void {
-  const line = clue.replace(/\s+/g, " ").trim().slice(0, 280);
+export function speakRound(clue: string | string[]): void {
+  const lines = (Array.isArray(clue) ? clue : [clue])
+    .map((line) => line.replace(/\s+/g, " ").trim().slice(0, 220))
+    .filter(Boolean)
+    .slice(0, 6);
   speakSteps([
     { text: "Who", rate: 0.72, pitch: 0.82, gap: 380 },
     { text: "am", rate: 0.7, pitch: 0.9, gap: 380 },
-    { text: "I?", rate: 0.66, pitch: 0.96, gap: 720 },
-    { text: line, rate: 0.92, pitch: 1.04, gap: 0 },
+    { text: "I?", rate: 0.66, pitch: 0.96, gap: 640 },
+    ...lines.map((line, index) => ({
+      text: line,
+      rate: 0.92,
+      pitch: 1.04,
+      gap: index === lines.length - 1 ? 0 : 420,
+    })),
   ]);
 }
 

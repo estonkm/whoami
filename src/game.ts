@@ -1,22 +1,33 @@
 import { STARTER_RIDDLES } from "./riddles";
-import type { Category, FamilyRiddle, Riddle, Tier } from "./types";
+import type { ClueCard, FamilyRiddle, Level, Riddle, Topic } from "./types";
 
-export const POINT_LADDER = [100, 70, 40, 20] as const;
+export const POINT_LADDER = [100, 75, 50, 25] as const;
+export const STARTER_CLUES = 3;
+export const MAX_EXTRAS = 3;
 
 export const NUDGES = [
   "Good try! The mystery is still hiding.",
-  "Ooh, not quite. Want to hear the clue again?",
+  "Ooh, not quite. Want another look at the clues?",
   "Nice idea! Try another guess.",
   "Almost a storybook ending. Keep going!",
-  "That was brave guessing. Listen for a clue in the words.",
+  "That was brave guessing. The pictures are whispering.",
   "Hmm, not this time. You've got this!",
   "What a creative guess. The answer is still backstage.",
   "So close in spirit! Give it another go.",
 ];
 
-export function pointsForHints(hintsUsed: number): number {
-  const index = Math.max(0, Math.min(hintsUsed, POINT_LADDER.length - 1));
+export function pointsForExtras(extrasUnlocked: number): number {
+  const index = Math.max(0, Math.min(extrasUnlocked, POINT_LADDER.length - 1));
   return POINT_LADDER[index];
+}
+
+export function extraCount(clues: ClueCard[]): number {
+  return Math.max(0, Math.min(MAX_EXTRAS, clues.length - STARTER_CLUES));
+}
+
+export function visibleClues(clues: ClueCard[], extrasUnlocked: number): ClueCard[] {
+  const extras = Math.max(0, Math.min(extrasUnlocked, extraCount(clues)));
+  return clues.slice(0, Math.min(clues.length, STARTER_CLUES + extras));
 }
 
 export function familyToRiddle(family: FamilyRiddle): Riddle {
@@ -24,25 +35,22 @@ export function familyToRiddle(family: FamilyRiddle): Riddle {
     id: family.id,
     answer: family.answer,
     aliases: [],
-    clue: family.clue,
-    hints: family.hints.slice(0, 3),
+    clues: family.clues.slice(0, STARTER_CLUES + MAX_EXTRAS),
     fact: family.fact || "Somebody in your family invented this riddle.",
-    tier: family.tier,
-    category: family.category,
+    level: family.level,
+    topic: family.topic,
     artId: "monogram",
-    illustrated: false,
   };
 }
 
 export function buildPool(
-  options: { tier: Tier | "all"; category: Category | "mix"; includeFamily: boolean },
+  options: { level: Level; topic: Topic | "mix"; includeFamily: boolean },
   family: FamilyRiddle[],
 ): Riddle[] {
   const extras = options.includeFamily ? family.map(familyToRiddle) : [];
   return [...STARTER_RIDDLES, ...extras].filter(
     (riddle) =>
-      (options.tier === "all" || riddle.tier === options.tier) &&
-      (options.category === "mix" || riddle.category === options.category),
+      riddle.level === options.level && (options.topic === "mix" || riddle.topic === options.topic),
   );
 }
 
@@ -55,26 +63,20 @@ export function dealRiddles<T>(items: T[], count: number, rng: () => number = Ma
   return copy.slice(0, Math.min(Math.max(count, 0), copy.length));
 }
 
-export function pictureChoices(
-  answer: Riddle,
-  bank: Riddle[],
-  rng: () => number = Math.random,
-): Riddle[] | null {
-  if (!answer.illustrated) return null;
-  const others = bank.filter((riddle) => riddle.illustrated && riddle.id !== answer.id);
-  const same = dealRiddles(
-    others.filter((riddle) => riddle.category === answer.category),
-    others.length,
-    rng,
-  );
-  const rest = dealRiddles(
-    others.filter((riddle) => riddle.category !== answer.category),
-    others.length,
-    rng,
-  );
-  const picked = [...same, ...rest].slice(0, 3);
-  if (picked.length < 3) return null;
-  return dealRiddles([answer, ...picked], 4, rng);
+/** Level 1 always opens with Vaccine when that riddle is in the pool. */
+export function dealLevel(pool: Riddle[], rng: () => number = Math.random): Riddle[] {
+  const opener = pool.find((riddle) => riddle.id === "vaccine");
+  const rest = pool.filter((riddle) => riddle.id !== "vaccine");
+  const shuffled = dealRiddles(rest, rest.length, rng);
+  return opener ? [opener, ...shuffled] : shuffled;
+}
+
+export function starsFor(earned: number, rounds: number): 1 | 2 | 3 {
+  if (rounds <= 0) return 1;
+  const ratio = earned / (rounds * 100);
+  if (ratio >= 0.8) return 3;
+  if (ratio >= 0.55) return 2;
+  return 1;
 }
 
 export function nudgeFor(previous: string | null, rng: () => number = Math.random): string {

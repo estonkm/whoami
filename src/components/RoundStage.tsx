@@ -1,45 +1,44 @@
 import { useEffect, useRef, useState } from "react";
 import { Illustration } from "../art";
-import { BulbIcon, Confetti, MicIcon, usePrefersReducedMotion, WhoAmIDrama } from "./chrome";
+import { ClueArt } from "../clue-art";
+import { Confetti, MicIcon, usePrefersReducedMotion, WhoAmIDrama } from "./chrome";
 import { canListen, createRecognizer } from "../speech";
-import type { Riddle } from "../types";
-import { CATEGORY_LABEL } from "../types";
+import type { ClueCard, Riddle } from "../types";
+import { TOPIC_LABEL } from "../types";
 
 export function RoundStage({
   riddle,
   worth,
-  hintsUsed,
-  shownHints,
-  pictures,
+  nextWorth,
+  visible,
+  canExtra,
   shakeKey,
   feedback,
   flipped,
   correct,
   earned,
   onHear,
-  onHint,
+  onExtra,
   onType,
   onVoice,
-  onPicture,
   onStump,
   onContinue,
   continueLabel,
 }: {
   riddle: Riddle;
   worth: number;
-  hintsUsed: number;
-  shownHints: string[];
-  pictures: Riddle[] | null;
+  nextWorth: number;
+  visible: ClueCard[];
+  canExtra: boolean;
   shakeKey: number;
   feedback: string;
   flipped: boolean;
   correct: boolean;
   earned: number;
   onHear: () => void;
-  onHint: () => void;
+  onExtra: () => void;
   onType: (text: string) => void;
   onVoice: (candidates: string[]) => void;
-  onPicture: (id: string) => void;
   onStump: () => void;
   onContinue: () => void;
   continueLabel: string;
@@ -49,14 +48,13 @@ export function RoundStage({
   const [animate, setAnimate] = useState(false);
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
-  const [misses, setMisses] = useState<string[]>([]);
-  const [shakingPic, setShakingPic] = useState<string | null>(null);
   const [confirmStump, setConfirmStump] = useState(false);
   const [listening, setListening] = useState(false);
   const [wobbling, setWobbling] = useState(false);
   const [shownPoints, setShownPoints] = useState(0);
   const mounted = useRef(true);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
+  const boardRef = useRef<HTMLOListElement | null>(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -80,6 +78,11 @@ export function RoundStage({
     const frame = requestAnimationFrame(() => setWobbling(true));
     return () => cancelAnimationFrame(frame);
   }, [shakeKey, flipped]);
+
+  useEffect(() => {
+    const fresh = boardRef.current?.querySelector(".is-new");
+    fresh?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", inline: "end", block: "nearest" });
+  }, [visible.length, reduced]);
 
   useEffect(() => {
     if (!flipped) return;
@@ -111,7 +114,7 @@ export function RoundStage({
     setNote("");
     const rec = createRecognizer();
     if (!rec || !canListen()) {
-      setNote("This browser can't hear guesses yet. Pictures and typing still work!");
+      setNote("This browser can't hear guesses yet. You can type a guess!");
       return;
     }
     recRef.current = rec;
@@ -138,10 +141,10 @@ export function RoundStage({
         return;
       }
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        setNote("The microphone is shy. You can type a guess or tap a picture.");
+        setNote("The microphone is shy. You can type a guess.");
         return;
       }
-      setNote("Let's use pictures or typing for this guess.");
+      setNote("Let's use typing for this guess.");
     };
     rec.onend = () => {
       if (mounted.current) setListening(false);
@@ -151,21 +154,12 @@ export function RoundStage({
       setListening(true);
     } catch {
       setListening(false);
-      setNote("This browser can't hear guesses yet. Pictures and typing still work!");
-    }
-  };
-
-  const submitPicture = (id: string) => {
-    if (misses.includes(id) || flipped) return;
-    onPicture(id);
-    if (id !== riddle.id) {
-      setMisses((prev) => [...prev, id]);
-      setShakingPic(id);
+      setNote("This browser can't hear guesses yet. You can type a guess!");
     }
   };
 
   return (
-    <div className="play-layout" data-rid={riddle.id} data-worth={worth}>
+    <div className="play-layout" data-rid={riddle.id} data-answer={riddle.answer} data-worth={worth} data-clues={visible.length}>
       {flipped && correct && <Confetti show />}
       <div className="stage-column">
         <div className={`mystery ${wobbling ? "wobble" : ""}`}>
@@ -176,58 +170,34 @@ export function RoundStage({
                   <WhoAmIDrama animate={animate} compact />
                 </div>
                 <div className={`qmark ${intro ? "wait" : ""}`}>?</div>
-                <p className="card-kicker">{CATEGORY_LABEL[riddle.category]}</p>
               </div>
               <div className="face back">
                 <Illustration artId={riddle.artId} letter={riddle.answer.slice(0, 1)} />
-                <div className="back-copy">
-                  <h2>{riddle.answer}</h2>
-                  <p className="fact">{riddle.fact}</p>
-                </div>
+                {flipped && (
+                  <div className="back-copy">
+                    <p className="topic-badge">{TOPIC_LABEL[riddle.topic]}</p>
+                    <h2>{riddle.answer}</h2>
+                    <p className="fact">{riddle.fact}</p>
+                  </div>
+                )}
               </div>
             </div>
           </div>
         </div>
         {!flipped && (
           <>
-            <p className="clue">{riddle.clue}</p>
+            <ol className="storyboard" aria-label="Clue cards" ref={boardRef}>
+              {visible.map((clue, index) => (
+                <li key={`${clue.artId}-${index}`} className={`clue-card ${index === visible.length - 1 && index >= 3 ? "is-new" : ""}`}>
+                  <span className="clue-num">Clue {index + 1}</span>
+                  <ClueArt artId={clue.artId} />
+                  <p>{clue.text}</p>
+                </li>
+              ))}
+            </ol>
             <button type="button" className="hear" onClick={onHear}>
               Hear it again
             </button>
-            <div className="hint-row">
-              <div className="bulbs" role="group" aria-label="Hints">
-                {[0, 1, 2].map((index) => {
-                  const lit = index < hintsUsed;
-                  const next = index === hintsUsed && index < riddle.hints.length;
-                  return (
-                    <button
-                      key={index}
-                      type="button"
-                      className={`bulb ${lit ? "lit" : ""}`}
-                      disabled={!next}
-                      onClick={onHint}
-                      aria-label={lit ? `Hint ${index + 1} used` : next ? "Use a hint" : "Hint locked"}
-                    >
-                      <BulbIcon />
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="worth pop" key={worth} aria-live="polite">
-                Worth {worth}
-              </div>
-            </div>
-            {riddle.hints.length === 0 && <p className="family-note">This family riddle has no extra hints.</p>}
-            {shownHints.length > 0 && (
-              <ul className="hint-list">
-                {shownHints.map((hint, index) => (
-                  <li key={hint}>
-                    <strong>Hint {index + 1}</strong>
-                    {hint}
-                  </li>
-                ))}
-              </ul>
-            )}
           </>
         )}
       </div>
@@ -245,27 +215,18 @@ export function RoundStage({
           </div>
         ) : (
           <>
-            <p className="guess-help">Tap a picture, say it, or type it.</p>
-            {pictures ? (
-              <div className="pics">
-                {pictures.map((choice, index) => (
-                  <button
-                    key={choice.id}
-                    type="button"
-                    className={`pic ${misses.includes(choice.id) ? "miss" : ""} ${shakingPic === choice.id ? "shake" : ""}`}
-                    data-choice={choice.id}
-                    aria-label={`Picture choice ${index + 1}`}
-                    disabled={misses.includes(choice.id)}
-                    onClick={() => submitPicture(choice.id)}
-                    onAnimationEnd={() => setShakingPic((current) => (current === choice.id ? null : current))}
-                  >
-                    <Illustration artId={choice.artId} letter={choice.answer.slice(0, 1)} />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="note">Family riddles are guessed by saying or typing. You know this one best!</p>
+            <div className="worth pop" key={worth} aria-live="polite">
+              Worth {worth}
+            </div>
+            {canExtra && (
+              <button type="button" className="btn teal xl block extra-clue" onClick={onExtra}>
+                <span>Get another clue</span>
+                <small>
+                  {worth} → {nextWorth} points
+                </small>
+              </button>
             )}
+            <p className="guess-help">Say it, or type it.</p>
             <button type="button" className={`say ${listening ? "listening" : ""}`} onClick={startListening}>
               <MicIcon />
               {listening ? "Listening…" : "Say it"}

@@ -1,5 +1,6 @@
 import { Illustration } from "../art";
 import type { Player, RoundRecap } from "../types";
+import { TOPIC_LABEL } from "../types";
 import { Avatar, Confetti } from "./chrome";
 
 export function FinaleScreen({
@@ -64,7 +65,7 @@ export function FinaleScreen({
               <span>
                 <strong>{item.answer}</strong>
                 <br />
-                {item.playerName}
+                {TOPIC_LABEL[item.topic]} · {item.playerName}
                 {item.correct ? "" : " peeked"}
               </span>
               <strong>{item.earned}</strong>
