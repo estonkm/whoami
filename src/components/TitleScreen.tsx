@@ -1,7 +1,23 @@
 import { useEffect, useState } from "react";
+import { LevelBar } from "./LevelBar";
 import { WhoAmIDrama } from "./chrome";
+import type { Level } from "../types";
 
-export function TitleScreen({ onPlay, onFamily, onIntro }: { onPlay: () => void; onFamily: () => void; onIntro: () => void }) {
+export function TitleScreen({
+  stars,
+  onPlay,
+  onLevel,
+  onSetup,
+  onFamily,
+  onIntro,
+}: {
+  stars: Partial<Record<Level, number>>;
+  onPlay: () => void;
+  onLevel: (level: Level) => void;
+  onSetup: () => void;
+  onFamily: () => void;
+  onIntro: () => void;
+}) {
   const [animate, setAnimate] = useState(false);
 
   useEffect(() => {
@@ -27,18 +43,25 @@ export function TitleScreen({ onPlay, onFamily, onIntro }: { onPlay: () => void;
         </button>
       </h1>
       <p className="tap-hint">Tap the title for the drumroll and the voice.</p>
-      <p className="tagline">Picture the clues, then say what you see or type your guess.</p>
+      <p className="tagline">Riddles for kids and the grown-ups who cheer them on.</p>
       <div className="title-actions">
         <button type="button" className="btn primary xl" onClick={onPlay}>
           Play
         </button>
-        <button type="button" className="btn ghost xl" onClick={onFamily}>
+      </div>
+      <p className="tap-hint">Play starts Level 1 right away.</p>
+      <LevelBar stars={stars} direct onChoose={onLevel} />
+      <div className="title-actions">
+        <button type="button" className="text-btn light" onClick={onSetup}>
+          Customize
+        </button>
+        <button type="button" className="text-btn light" onClick={onFamily}>
           Family Riddles
         </button>
       </div>
       <ol className="how">
         <li>
-          <span>1</span>Hear the clues
+          <span>1</span>See three clues
         </li>
         <li>
           <span>2</span>Say it or type it

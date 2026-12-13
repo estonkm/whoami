@@ -1,8 +1,8 @@
-export type Tier = "easy" | "medium" | "tricky";
-export type Category = "animals" | "nature" | "space" | "everyday";
+export type Level = 1 | 2 | 3 | 4 | 5;
 
-/** A line of the riddle paired with a picture of the clue, never the answer. */
-export interface PicturedLine {
+export type Topic = "maths" | "science" | "home" | "school" | "beach" | "nature" | "giggles";
+
+export interface ClueCard {
   text: string;
   artId: string;
 }
@@ -11,26 +11,20 @@ export interface Riddle {
   id: string;
   answer: string;
   aliases: string[];
-  /** Full line read aloud after the “Who… am… I?” intro. */
-  clue: string;
-  beats: PicturedLine[];
-  hints: PicturedLine[];
+  clues: ClueCard[];
   fact: string;
-  tier: Tier;
-  category: Category;
-  /** Illustration of the answer, shown only on the flip. */
+  level: Level;
+  topic: Topic;
   artId: string;
-  illustrated: boolean;
 }
 
 export interface FamilyRiddle {
   id: string;
   answer: string;
-  beats: PicturedLine[];
-  hints: string[];
+  clues: ClueCard[];
   fact: string;
-  tier: Tier;
-  category: Category;
+  level: Level;
+  topic: Topic;
 }
 
 export type AvatarId =
@@ -58,7 +52,7 @@ export interface RoundRecap {
   answer: string;
   artId: string;
   letter: string;
-  illustrated: boolean;
+  topic: Topic;
   playerId: string;
   playerName: string;
   earned: number;
@@ -68,27 +62,48 @@ export interface RoundRecap {
 
 export interface GameConfig {
   mode: "solo" | "pass";
-  rounds: 5 | 8 | 10;
-  tier: Tier | "all";
-  category: Category | "mix";
+  level: Level;
+  topic: Topic | "mix";
   includeFamily: boolean;
   teamName: string;
   soloAvatar: AvatarId;
   players: Player[];
 }
 
-export const CATEGORY_LABEL: Record<Category, string> = {
-  animals: "Animals",
-  nature: "Nature & Weather",
-  space: "Space & Science",
-  everyday: "Everyday Things",
+export interface LevelInfo {
+  id: Level;
+  name: string;
+  short: string;
+  blurb: string;
+}
+
+export const LEVELS: LevelInfo[] = [
+  { id: 1, name: "Warm-Up", short: "Warm-Up", blurb: "Easy mysteries that show you how the game works." },
+  { id: 2, name: "Explorer", short: "Explorer", blurb: "Look closer. Familiar things still have secrets." },
+  { id: 3, name: "Clever Thinker", short: "Clever", blurb: "Sneaky clues, sideways ideas, and a few giggles." },
+  { id: 4, name: "Mind Bender", short: "Bender", blurb: "Subtler hints. The answer is hiding in plain sight." },
+  { id: 5, name: "Master Detective", short: "Master", blurb: "Poetic puzzles for a big, bright aha." },
+];
+
+export const TOPIC_LABEL: Record<Topic, string> = {
+  maths: "Maths",
+  science: "Science",
+  home: "At Home",
+  school: "At School",
+  beach: "At the Beach",
+  nature: "Nature & Wildlife",
+  giggles: "Giggles",
 };
 
-export const TIER_LABEL: Record<Tier, string> = {
-  easy: "Easy",
-  medium: "Medium",
-  tricky: "Tricky",
-};
+export const TOPICS = Object.keys(TOPIC_LABEL) as Topic[];
+
+export function isLevel(value: number): value is Level {
+  return value === 1 || value === 2 || value === 3 || value === 4 || value === 5;
+}
+
+export function levelInfo(level: Level): LevelInfo {
+  return LEVELS[level - 1] ?? LEVELS[0];
+}
 
 export const AVATAR_IDS: AvatarId[] = [
   "fox",

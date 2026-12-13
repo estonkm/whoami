@@ -1,24 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { Illustration } from "../art";
-import { ClueIllustration } from "../clue-art";
-import { BulbIcon, Confetti, MicIcon, usePrefersReducedMotion, WhoAmIDrama } from "./chrome";
+import { ClueArt } from "../clue-art";
+import { Confetti, MicIcon, usePrefersReducedMotion, WhoAmIDrama } from "./chrome";
 import { canListen, createRecognizer } from "../speech";
-import type { PicturedLine, Riddle } from "../types";
-import { CATEGORY_LABEL } from "../types";
+import type { ClueCard, Riddle } from "../types";
+import { TOPIC_LABEL } from "../types";
 
 export function RoundStage({
   riddle,
   worth,
-  hintsUsed,
-  shownHints,
-  announceKey,
+  nextWorth,
+  visible,
+  canExtra,
   shakeKey,
   feedback,
   flipped,
   correct,
   earned,
   onHear,
-  onHint,
+  onExtra,
   onType,
   onVoice,
   onStump,
@@ -27,16 +27,16 @@ export function RoundStage({
 }: {
   riddle: Riddle;
   worth: number;
-  hintsUsed: number;
-  shownHints: PicturedLine[];
-  announceKey: number;
+  nextWorth: number;
+  visible: ClueCard[];
+  canExtra: boolean;
   shakeKey: number;
   feedback: string;
   flipped: boolean;
   correct: boolean;
   earned: number;
   onHear: () => void;
-  onHint: () => void;
+  onExtra: () => void;
   onType: (text: string) => void;
   onVoice: (candidates: string[]) => void;
   onStump: () => void;
@@ -49,12 +49,12 @@ export function RoundStage({
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const [confirmStump, setConfirmStump] = useState(false);
-  const [shownBeats, setShownBeats] = useState(0);
   const [listening, setListening] = useState(false);
   const [wobbling, setWobbling] = useState(false);
   const [shownPoints, setShownPoints] = useState(0);
   const mounted = useRef(true);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
+  const boardRef = useRef<HTMLOListElement | null>(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -73,27 +73,16 @@ export function RoundStage({
   }, [reduced]);
 
   useEffect(() => {
-    if (reduced) {
-      setShownBeats(riddle.beats.length);
-      return;
-    }
-    setShownBeats(0);
-    const timers = riddle.beats.map((_, index) =>
-      window.setTimeout(() => {
-        setShownBeats((current) => Math.max(current, index + 1));
-      }, 1650 + index * 700),
-    );
-    return () => {
-      for (const timer of timers) window.clearTimeout(timer);
-    };
-  }, [announceKey, reduced, riddle]);
-
-  useEffect(() => {
     if (!shakeKey || flipped) return;
     setWobbling(false);
     const frame = requestAnimationFrame(() => setWobbling(true));
     return () => cancelAnimationFrame(frame);
   }, [shakeKey, flipped]);
+
+  useEffect(() => {
+    const fresh = boardRef.current?.querySelector(".is-new");
+    fresh?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", inline: "end", block: "nearest" });
+  }, [visible.length, reduced]);
 
   useEffect(() => {
     if (!flipped) return;
@@ -125,7 +114,7 @@ export function RoundStage({
     setNote("");
     const rec = createRecognizer();
     if (!rec || !canListen()) {
-      setNote("This browser can't hear guesses yet. You can type your guess!");
+      setNote("This browser can't hear guesses yet. You can type a guess!");
       return;
     }
     recRef.current = rec;
@@ -152,10 +141,10 @@ export function RoundStage({
         return;
       }
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        setNote("The microphone is shy. You can type your guess.");
+        setNote("The microphone is shy. You can type a guess.");
         return;
       }
-      setNote("Let's type this guess.");
+      setNote("Let's use typing for this guess.");
     };
     rec.onend = () => {
       if (mounted.current) setListening(false);
@@ -165,14 +154,12 @@ export function RoundStage({
       setListening(true);
     } catch {
       setListening(false);
-      setNote("This browser can't hear guesses yet. You can type your guess!");
+      setNote("This browser can't hear guesses yet. You can type a guess!");
     }
   };
 
-  const visibleBeats = riddle.beats.slice(0, shownBeats);
-
   return (
-    <div className={`play-layout${flipped ? " is-revealed" : ""}`} data-rid={riddle.id} data-worth={worth}>
+    <div className="play-layout" data-rid={riddle.id} data-answer={riddle.answer} data-worth={worth} data-clues={visible.length}>
       {flipped && correct && <Confetti show />}
       <div className="stage-column">
         <div className={`mystery ${wobbling ? "wobble" : ""}`}>
@@ -183,90 +170,37 @@ export function RoundStage({
                   <WhoAmIDrama animate={animate} compact />
                 </div>
                 <div className={`qmark ${intro ? "wait" : ""}`}>?</div>
-                <p className="card-kicker">{CATEGORY_LABEL[riddle.category]}</p>
               </div>
               <div className="face back">
                 <Illustration artId={riddle.artId} letter={riddle.answer.slice(0, 1)} />
-                <div className="back-copy">
-                  <h2>{riddle.answer}</h2>
-                  <p className="fact">{riddle.fact}</p>
-                </div>
+                {flipped && (
+                  <div className="back-copy">
+                    <p className="topic-badge">{TOPIC_LABEL[riddle.topic]}</p>
+                    <h2>{riddle.answer}</h2>
+                    <p className="fact">{riddle.fact}</p>
+                  </div>
+                )}
               </div>
             </div>
           </div>
         </div>
         {!flipped && (
           <>
-            <p className="clue" hidden={shownBeats === 0}>
-              {riddle.clue}
-            </p>
-          </>
-        )}
-      </div>
-      {!flipped && visibleBeats.length > 0 && (
-        <div className="clue-strip" role="list" aria-label="Clue pictures">
-          {visibleBeats.map((beat, index) => (
-            <figure className="clue-card" role="listitem" key={`${beat.artId}-${index}`} data-clue-art={beat.artId}>
-              {beat.artId ? (
-                <ClueIllustration artId={beat.artId} />
-              ) : (
-                <div className="clue-fallback" aria-hidden="true">
-                  {index + 1}
-                </div>
-              )}
-              <figcaption>{beat.text}</figcaption>
-            </figure>
-          ))}
-        </div>
-      )}
-      {!flipped && (
-        <div className="hint-block">
+            <ol className="storyboard" aria-label="Clue cards" ref={boardRef}>
+              {visible.map((clue, index) => (
+                <li key={`${clue.artId}-${index}`} className={`clue-card ${index === visible.length - 1 && index >= 3 ? "is-new" : ""}`}>
+                  <span className="clue-num">Clue {index + 1}</span>
+                  <ClueArt artId={clue.artId} />
+                  <p>{clue.text}</p>
+                </li>
+              ))}
+            </ol>
             <button type="button" className="hear" onClick={onHear}>
               Hear it again
             </button>
-            <div className="hint-row">
-              <div className="bulbs" role="group" aria-label="Hints">
-                {[0, 1, 2].map((index) => {
-                  const lit = index < hintsUsed;
-                  const next = index === hintsUsed && index < riddle.hints.length;
-                  return (
-                    <button
-                      key={index}
-                      type="button"
-                      className={`bulb ${lit ? "lit" : ""}`}
-                      disabled={!next}
-                      onClick={onHint}
-                      aria-label={lit ? `Hint ${index + 1} used` : next ? "Use a hint" : "Hint locked"}
-                    >
-                      <BulbIcon />
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="worth pop" key={worth} aria-live="polite">
-                Worth {worth}
-              </div>
-            </div>
-            {riddle.hints.length === 0 && <p className="family-note">This family riddle has no extra hints.</p>}
-            {shownHints.length > 0 && (
-              <ul className="hint-list">
-                {shownHints.map((hint, index) => (
-                  <li key={`${hint.text}-${index}`}>
-                    {hint.artId ? (
-                      <span className="hint-icon">
-                        <ClueIllustration artId={hint.artId} />
-                      </span>
-                    ) : null}
-                    <span>
-                      <strong>Hint {index + 1}</strong>
-                      {hint.text}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-        </div>
-      )}
+          </>
+        )}
+      </div>
 
       <div className={flipped ? "reveal-aside" : "guess-column"}>
         {flipped ? (
@@ -281,7 +215,18 @@ export function RoundStage({
           </div>
         ) : (
           <>
-            <p className="guess-help">Say it, or type your guess.</p>
+            <div className="worth pop" key={worth} aria-live="polite">
+              Worth {worth}
+            </div>
+            {canExtra && (
+              <button type="button" className="btn teal xl block extra-clue" onClick={onExtra}>
+                <span>Get another clue</span>
+                <small>
+                  {worth} → {nextWorth} points
+                </small>
+              </button>
+            )}
+            <p className="guess-help">Say it, or type it.</p>
             <button type="button" className={`say ${listening ? "listening" : ""}`} onClick={startListening}>
               <MicIcon />
               {listening ? "Listening…" : "Say it"}
@@ -297,8 +242,8 @@ export function RoundStage({
               }}
             >
               <input
-                aria-label="Type your guess"
-                placeholder="Type your guess…"
+                aria-label="Type a guess"
+                placeholder="Type a guess…"
                 value={text}
                 maxLength={80}
                 autoCapitalize="none"

@@ -274,16 +274,6 @@ export function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-export function BulbIcon() {
-  return (
-    <svg viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M16 4a9 9 0 0 0-5 16c.8.8 1.4 1.8 1.6 2.8h6.8c.2-1 .8-2 1.6-2.8A9 9 0 0 0 16 4z" fill="currentColor" />
-      <path d="M13 25h6M14 28h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M16 8v4M11 12l2 2M21 12l-2 2" stroke="#fff6e8" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 export function MicIcon() {
   return (
     <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">

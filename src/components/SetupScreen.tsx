@@ -1,25 +1,26 @@
 import { useMemo, useState } from "react";
 import { buildPool } from "../game";
-import type { AvatarId, Category, FamilyRiddle, GameConfig, Player, Tier } from "../types";
-import { AVATAR_IDS, CATEGORY_LABEL, TIER_LABEL } from "../types";
+import type { AvatarId, FamilyRiddle, GameConfig, Level, Player } from "../types";
+import { AVATAR_IDS, LEVELS, TOPIC_LABEL, TOPICS } from "../types";
 import { Avatar } from "./chrome";
+import { LevelBar } from "./LevelBar";
 
-const ROUND_CHOICES = [5, 8, 10] as const;
 const DEFAULT_AVATARS: AvatarId[] = ["fox", "owl", "whale", "star"];
 
 export function SetupScreen({
   family,
+  stars,
   onStart,
   onFamily,
 }: {
   family: FamilyRiddle[];
+  stars: Partial<Record<Level, number>>;
   onStart: (config: GameConfig) => void;
   onFamily: () => void;
 }) {
   const [mode, setMode] = useState<GameConfig["mode"]>("solo");
-  const [rounds, setRounds] = useState<GameConfig["rounds"]>(5);
-  const [tier, setTier] = useState<GameConfig["tier"]>("all");
-  const [category, setCategory] = useState<GameConfig["category"]>("mix");
+  const [level, setLevel] = useState<Level>(1);
+  const [topic, setTopic] = useState<GameConfig["topic"]>("mix");
   const [includeFamily, setIncludeFamily] = useState(family.length > 0);
   const [teamName, setTeamName] = useState("Our Team");
   const [soloAvatar, setSoloAvatar] = useState<AvatarId>("fox");
@@ -34,19 +35,21 @@ export function SetupScreen({
   );
 
   const pool = useMemo(
-    () => buildPool({ tier, category, includeFamily }, family),
-    [tier, category, includeFamily, family],
+    () => buildPool({ level, topic, includeFamily }, family),
+    [level, topic, includeFamily, family],
   );
-  const actual = Math.min(rounds, pool.length);
 
   const updatePlayer = (index: number, patch: Partial<Player>) => {
     setPlayers((prev) => prev.map((player, i) => (i === index ? { ...player, ...patch } : player)));
   };
 
+  const levelName = LEVELS[level - 1]?.name ?? "Warm-Up";
+
   return (
     <section className="panel setup">
       <h2>Set the stage</h2>
-      <p className="lede">Play as one team, or pass the device around the couch.</p>
+      <p className="lede">Every new game can start at Level 1. Pick another level when you want a bigger puzzle.</p>
+      <LevelBar stars={stars} active={level} tone="light" intent="pick" onChoose={setLevel} />
 
       <div className="mode-grid" role="radiogroup" aria-label="Game mode">
         <button type="button" className={`mode-card ${mode === "solo" ? "selected" : ""}`} aria-pressed={mode === "solo"} onClick={() => setMode("solo")}>
@@ -90,33 +93,14 @@ export function SetupScreen({
         </div>
       )}
 
-      <h3 className="stack-title">How many riddles?</h3>
-      <div className="segment" role="radiogroup" aria-label="Number of rounds">
-        {ROUND_CHOICES.map((n) => (
-          <button key={n} type="button" className={`seg ${rounds === n ? "selected" : ""}`} aria-pressed={rounds === n} onClick={() => setRounds(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
-
-      <h3 className="stack-title">Which mysteries?</h3>
-      <div className="choice-row" role="radiogroup" aria-label="Difficulty">
-        <button type="button" className={`choice ${tier === "all" ? "selected" : ""}`} aria-pressed={tier === "all"} onClick={() => setTier("all")}>
-          All tiers
+      <h3 className="stack-title">A themed round?</h3>
+      <div className="choice-row" role="radiogroup" aria-label="Topic">
+        <button type="button" className={`choice ${topic === "mix" ? "selected" : ""}`} aria-pressed={topic === "mix"} onClick={() => setTopic("mix")}>
+          Surprise mix
         </button>
-        {(Object.keys(TIER_LABEL) as Tier[]).map((item) => (
-          <button key={item} type="button" className={`choice ${tier === item ? "selected" : ""}`} aria-pressed={tier === item} onClick={() => setTier(item)}>
-            {TIER_LABEL[item]}
-          </button>
-        ))}
-      </div>
-      <div className="choice-row" role="radiogroup" aria-label="Category">
-        <button type="button" className={`choice ${category === "mix" ? "selected" : ""}`} aria-pressed={category === "mix"} onClick={() => setCategory("mix")}>
-          Surprise Mix
-        </button>
-        {(Object.keys(CATEGORY_LABEL) as Category[]).map((item) => (
-          <button key={item} type="button" className={`choice ${category === item ? "selected" : ""}`} aria-pressed={category === item} onClick={() => setCategory(item)}>
-            {CATEGORY_LABEL[item]}
+        {TOPICS.map((item) => (
+          <button key={item} type="button" className={`choice ${topic === item ? "selected" : ""}`} aria-pressed={topic === item} onClick={() => setTopic(item)}>
+            {TOPIC_LABEL[item]}
           </button>
         ))}
       </div>
@@ -132,21 +116,18 @@ export function SetupScreen({
       <p className={`pool-note ${pool.length ? "" : "warn"}`}>
         {pool.length === 0
           ? "No riddles in this mix yet. Add a family riddle or pick another shelf."
-          : pool.length < rounds
-            ? `This shelf has ${pool.length} ${pool.length === 1 ? "riddle" : "riddles"}, so the show will be that long.`
-            : `${pool.length} mysteries are waiting backstage.`}
+          : `${pool.length} ${pool.length === 1 ? "mystery is" : "mysteries are"} waiting in Level ${level}: ${levelName}.`}
       </p>
 
       <button
         type="button"
         className="btn primary xl block"
-        disabled={actual < 1}
+        disabled={pool.length < 1}
         onClick={() =>
           onStart({
             mode,
-            rounds,
-            tier,
-            category,
+            level,
+            topic,
             includeFamily,
             teamName,
             soloAvatar,
@@ -154,7 +135,7 @@ export function SetupScreen({
           })
         }
       >
-        Start {actual > 0 ? actual : ""} {actual === 1 ? "riddle" : "riddles"}
+        Play Level {level}
       </button>
     </section>
   );

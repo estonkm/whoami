@@ -1,18 +1,12 @@
 import { useEffect, useId, useState } from "react";
-import { ClueIllustration } from "../clue-art";
-import { FAMILY_CLUE_ICONS } from "../clue-catalog";
+import { ClueArt } from "../clue-art";
+import { CLUE_PICKER, DEFAULT_PICKER_ID } from "../picker";
 import { sanitizeFamilyDraft } from "../storage";
-import type { Category, FamilyRiddle, PicturedLine, Tier } from "../types";
-import { CATEGORY_LABEL, TIER_LABEL } from "../types";
+import type { ClueCard, FamilyRiddle, Level, Topic } from "../types";
+import { LEVELS, TOPIC_LABEL, TOPICS, levelInfo } from "../types";
 
-const EMPTY_BEATS: PicturedLine[] = [
-  { text: "", artId: "" },
-  { text: "", artId: "" },
-  { text: "", artId: "" },
-];
-
-function iconLabel(artId: string): string {
-  return FAMILY_CLUE_ICONS.find((icon) => icon.id === artId)?.label ?? "";
+function blankClue(): ClueCard {
+  return { text: "", artId: DEFAULT_PICKER_ID };
 }
 
 export function FamilyDrawer({
@@ -30,12 +24,11 @@ export function FamilyDrawer({
 }) {
   const titleId = useId();
   const [answer, setAnswer] = useState("");
-  const [beats, setBeats] = useState<PicturedLine[]>(EMPTY_BEATS);
-  const [openTray, setOpenTray] = useState<number | null>(null);
-  const [hints, setHints] = useState(["", "", ""]);
+  const [starters, setStarters] = useState<ClueCard[]>([blankClue(), blankClue(), blankClue()]);
+  const [extras, setExtras] = useState<ClueCard[]>([]);
   const [fact, setFact] = useState("");
-  const [tier, setTier] = useState<Tier>("easy");
-  const [category, setCategory] = useState<Category>("everyday");
+  const [level, setLevel] = useState<Level>(1);
+  const [topic, setTopic] = useState<Topic>("home");
   const [error, setError] = useState("");
   const [pending, setPending] = useState<string | null>(null);
 
@@ -59,22 +52,28 @@ export function FamilyDrawer({
       setError("The family book is full (100 riddles). Delete one to add another.");
       return;
     }
-    const result = sanitizeFamilyDraft({ answer, beats, hints, fact, tier, category });
+    const result = sanitizeFamilyDraft({
+      answer,
+      clues: [...starters, ...extras],
+      fact,
+      level,
+      topic,
+    });
     if (!result.ok) {
       setError(result.error);
       return;
     }
     onSave(result.value);
     setAnswer("");
-    setBeats(EMPTY_BEATS.map((beat) => ({ ...beat })));
-    setOpenTray(null);
-    setHints(["", "", ""]);
+    setStarters([blankClue(), blankClue(), blankClue()]);
+    setExtras([]);
     setFact("");
     setError("");
   };
 
-  const setBeat = (index: number, patch: Partial<PicturedLine>) => {
-    setBeats((prev) => prev.map((beat, i) => (i === index ? { ...beat, ...patch } : beat)));
+  const updateClue = (list: "starters" | "extras", index: number, patch: Partial<ClueCard>) => {
+    const setter = list === "starters" ? setStarters : setExtras;
+    setter((prev) => prev.map((clue, i) => (i === index ? { ...clue, ...patch } : clue)));
   };
 
   return (
@@ -97,7 +96,9 @@ export function FamilyDrawer({
                 <p>
                   <strong>{riddle.answer}</strong>
                   <br />
-                  {riddle.beats.map((beat) => beat.text).join(" ")}
+                  Level {riddle.level}: {levelInfo(riddle.level).name}
+                  <br />
+                  {riddle.clues[0]?.text}
                 </p>
                 {pending === riddle.id ? (
                   <div className="inline-actions">
@@ -119,94 +120,56 @@ export function FamilyDrawer({
         )}
 
         <h3 className="stack-title">Add a riddle</h3>
-        <p className="lede">Write two or three clue lines. A picture for each line is optional, and it should show the clue, not the answer.</p>
+        <p className="lede">Three starter clues begin the story. Extra clues stay puzzling, not giveaways.</p>
         {error && <p className="form-error">{error}</p>}
-        {beats.map((beat, index) => (
-          <div className="field" key={index}>
-            <label htmlFor={`clue-line-${index}`}>Clue {index + 1}</label>
-            <input
-              id={`clue-line-${index}`}
-              value={beat.text}
-              maxLength={140}
-              placeholder={index === 2 ? "Optional third clue" : "What should kids picture?"}
-              onChange={(event) => setBeat(index, { text: event.target.value })}
-            />
-            <button
-              type="button"
-              className="icon-choose"
-              aria-expanded={openTray === index}
-              aria-label={
-                beat.artId
-                  ? `Clue ${index + 1} picture, ${iconLabel(beat.artId)}`
-                  : `Choose a picture for clue ${index + 1}`
-              }
-              onClick={() => setOpenTray((current) => (current === index ? null : index))}
-            >
-              {beat.artId ? <ClueIllustration artId={beat.artId} /> : <span>Add a picture</span>}
-            </button>
-            {openTray === index && (
-              <div className="icon-tray" role="group" aria-label={`Pictures for clue ${index + 1}`}>
-                <button
-                  type="button"
-                  className="icon-none"
-                  aria-pressed={beat.artId === ""}
-                  aria-label="No picture"
-                  onClick={() => setBeat(index, { artId: "" })}
-                >
-                  None
-                </button>
-                {FAMILY_CLUE_ICONS.map((icon) => (
-                  <button
-                    key={icon.id}
-                    type="button"
-                    aria-pressed={beat.artId === icon.id}
-                    aria-label={icon.label}
-                    onClick={() => setBeat(index, { artId: icon.id })}
-                  >
-                    <ClueIllustration artId={icon.id} />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+        {starters.map((clue, index) => (
+          <ClueField
+            key={`starter-${index}`}
+            label={`Starter clue ${index + 1}`}
+            clue={clue}
+            onText={(text) => updateClue("starters", index, { text })}
+            onArt={(artId) => updateClue("starters", index, { artId })}
+          />
         ))}
+        {extras.map((clue, index) => (
+          <ClueField
+            key={`extra-${index}`}
+            label={`Extra clue ${index + 4}`}
+            clue={clue}
+            onText={(text) => updateClue("extras", index, { text })}
+            onArt={(artId) => updateClue("extras", index, { artId })}
+          />
+        ))}
+        {extras.length < 3 && (
+          <button type="button" className="btn line block" onClick={() => setExtras((prev) => [...prev, blankClue()])}>
+            Add an extra clue
+          </button>
+        )}
         <label className="field">
           <span>Answer</span>
-          <input value={answer} maxLength={40} onChange={(event) => setAnswer(event.target.value)} />
+          <input aria-label="Answer" value={answer} maxLength={40} onChange={(event) => setAnswer(event.target.value)} />
         </label>
-        {hints.map((hint, index) => (
-          <label className="field" key={index}>
-            <span>Hint {index + 1} (optional, keep it puzzling)</span>
-            <input
-              value={hint}
-              maxLength={140}
-              onChange={(event) =>
-                setHints((prev) => prev.map((item, i) => (i === index ? event.target.value : item)))
-              }
-            />
-          </label>
-        ))}
         <label className="field">
           <span>Fun fact (one sentence)</span>
-          <input value={fact} maxLength={180} onChange={(event) => setFact(event.target.value)} />
+          <input aria-label="Fun fact (one sentence)" value={fact} maxLength={180} onChange={(event) => setFact(event.target.value)} />
         </label>
         <div className="two">
           <label className="field">
-            <span>Tier</span>
-            <select value={tier} onChange={(event) => setTier(event.target.value as Tier)}>
-              {(Object.keys(TIER_LABEL) as Tier[]).map((item) => (
-                <option key={item} value={item}>
-                  {TIER_LABEL[item]}
+            <span>Level</span>
+            <select aria-label="Level" value={level} onChange={(event) => setLevel(Number(event.target.value) as Level)}>
+              {LEVELS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  Level {item.id}: {item.name}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>Category</span>
-            <select value={category} onChange={(event) => setCategory(event.target.value as Category)}>
-              {(Object.keys(CATEGORY_LABEL) as Category[]).map((item) => (
+            <span>Topic</span>
+            <select aria-label="Topic" value={topic} onChange={(event) => setTopic(event.target.value as Topic)}>
+              {TOPICS.map((item) => (
                 <option key={item} value={item}>
-                  {CATEGORY_LABEL[item]}
+                  {TOPIC_LABEL[item]}
                 </option>
               ))}
             </select>
@@ -217,5 +180,50 @@ export function FamilyDrawer({
         </button>
       </aside>
     </>
+  );
+}
+
+function ClueField({
+  label,
+  clue,
+  onText,
+  onArt,
+}: {
+  label: string;
+  clue: ClueCard;
+  onText: (text: string) => void;
+  onArt: (artId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="field">
+      <span>{label}</span>
+      <input aria-label={label} value={clue.text} maxLength={160} onChange={(event) => onText(event.target.value)} />
+      <div className="picker">
+        <button type="button" className="picker-current" onClick={() => setOpen((value) => !value)}>
+          <ClueArt artId={clue.artId} />
+          <span>{open ? "Hide pictures" : "Choose a picture"}</span>
+        </button>
+        {open && (
+          <div className="picker-grid" role="listbox" aria-label={`Picture for ${label}`}>
+            {CLUE_PICKER.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-label={item.label}
+                aria-pressed={item.id === clue.artId}
+                className={item.id === clue.artId ? "selected" : ""}
+                onClick={() => {
+                  onArt(item.id);
+                  setOpen(false);
+                }}
+              >
+                <ClueArt artId={item.id} />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
