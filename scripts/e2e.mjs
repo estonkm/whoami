@@ -139,6 +139,31 @@ try {
   if (await overflow()) errors.push("horizontal overflow on title phone");
   await page.setViewportSize({ width: 768, height: 1024 });
   if (await overflow()) errors.push("horizontal overflow on title tablet");
+
+  for (const size of [
+    { width: 360, height: 640 },
+    { width: 390, height: 844 },
+    { width: 414, height: 896 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const title = await page.locator("h1").boundingBox();
+    const play = await page.getByRole("button", { name: "Play", exact: true }).boundingBox();
+    const fits = (name, box) => {
+      if (!box) {
+        errors.push(`${size.width} ${name} missing`);
+        return;
+      }
+      if (box.y < -1 || box.y + box.height > size.height + 1) {
+        errors.push(`${size.width} ${name} is not fully on screen (y ${Math.round(box.y)}, bottom ${Math.round(box.y + box.height)})`);
+      }
+    };
+    fits("title", title);
+    fits("Play", play);
+    if (title && title.y > 140) errors.push(`${size.width}: title starts too low (${Math.round(title.y)})`);
+    if (await overflow()) errors.push(`horizontal overflow on title ${size.width}`);
+    await page.screenshot({ path: `/tmp/whoami-title-${size.width}.png` });
+  }
   await page.setViewportSize({ width: 1280, height: 800 });
 
   const playsBeforeOpen = await playCount();
@@ -159,6 +184,21 @@ try {
   await page.locator("[data-worth='100']").waitFor();
   if ((await page.locator(".topic-badge").count()) !== 0) throw new Error("Topic badge showed before the reveal");
   if ((await page.locator(".pics").count()) !== 0) throw new Error("Answer pictures should not be a guessing choice");
+
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const phoneMystery = await page.locator(".mystery").boundingBox();
+  const phoneClue = await page.locator(".clue-card").first().boundingBox();
+  if (!phoneMystery || phoneMystery.y < 0 || phoneMystery.y + phoneMystery.height > 641) {
+    errors.push("360 play: Who am I card is not fully on screen");
+  }
+  if (!phoneClue || phoneClue.y > 520 || phoneClue.y + phoneClue.height > 641) {
+    errors.push(
+      `360 play: clues are not on screen first (y ${phoneClue ? Math.round(phoneClue.y) : "missing"}, bottom ${phoneClue ? Math.round(phoneClue.y + phoneClue.height) : "missing"})`,
+    );
+  }
+  await page.screenshot({ path: "/tmp/whoami-play-360.png" });
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.getByRole("button", { name: /Get another clue/ }).click();
   await page.locator("[data-clues='4']").waitFor();

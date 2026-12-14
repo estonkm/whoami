@@ -117,41 +117,70 @@ export function Avatar({ id, size = 48 }: { id: AvatarId; size?: number }) {
 
 export function SoundDock() {
   const media = useMedia();
+  const [open, setOpen] = useState(false);
   return (
-    <div className="sound-dock" role="group" aria-label="Sound and voice">
+    <>
       <button
         type="button"
-        className="dock-btn"
-        aria-pressed={media.sound}
-        aria-label={media.sound ? "Sound on" : "Sound off"}
-        onClick={() => media.setSound(!media.sound)}
+        className="gear-btn"
+        aria-label="Settings"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
       >
-        <SpeakerIcon muted={!media.sound} />
-        <span className="dock-label">{media.sound ? "Sound" : "Muted"}</span>
+        <GearIcon />
       </button>
-      <button
-        type="button"
-        className="dock-btn"
-        aria-pressed={media.voice}
-        aria-label={media.voice ? "Voice on" : "Voice off"}
-        onClick={() => media.setVoice(!media.voice)}
-      >
-        <VoiceIcon muted={!media.voice} />
-        <span className="dock-label">{media.voice ? "Voice" : "Quiet"}</span>
-      </button>
-      <label className="vol">
-        <span className="sr-only">Volume</span>
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={media.volume}
-          aria-valuetext={`${Math.round(media.volume * 100)} percent`}
-          onChange={(event) => media.setVolume(Number(event.target.value))}
-        />
-      </label>
-    </div>
+      {open && (
+        <button type="button" className="sheet-backdrop" aria-label="Close settings" onClick={() => setOpen(false)} />
+      )}
+      <div className={`sound-dock ${open ? "is-open" : ""}`} role="group" aria-label="Sound and voice">
+        <button type="button" className="sheet-close" onClick={() => setOpen(false)}>
+          Close
+        </button>
+        <button
+          type="button"
+          className="dock-btn"
+          aria-pressed={media.sound}
+          aria-label={media.sound ? "Sound on" : "Sound off"}
+          onClick={() => media.setSound(!media.sound)}
+        >
+          <SpeakerIcon muted={!media.sound} />
+          <span className="dock-label">{media.sound ? "Sound" : "Muted"}</span>
+        </button>
+        <button
+          type="button"
+          className="dock-btn"
+          aria-pressed={media.voice}
+          aria-label={media.voice ? "Voice on" : "Voice off"}
+          onClick={() => media.setVoice(!media.voice)}
+        >
+          <VoiceIcon muted={!media.voice} />
+          <span className="dock-label">{media.voice ? "Voice" : "Quiet"}</span>
+        </button>
+        <label className="vol">
+          <span className="sr-only">Volume</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={media.volume}
+            aria-valuetext={`${Math.round(media.volume * 100)} percent`}
+            onChange={(event) => media.setVolume(Number(event.target.value))}
+          />
+        </label>
+      </div>
+    </>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M19.14 12.94a7.5 7.5 0 0 0 .05-.94 7.5 7.5 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.3 7.3 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54a7.3 7.3 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.5 7.5 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.39 1.05.71 1.63.94l.36 2.54a.5.5 0 0 0 .5.42h3.84a.5.5 0 0 0 .5-.42l.36-2.54c.58-.23 1.13-.55 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"
+      />
+    </svg>
   );
 }
 
