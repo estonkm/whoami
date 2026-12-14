@@ -1,20 +1,14 @@
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 interface ArtProps {
   letter: string;
 }
 
-function Scene({ from, to, children }: { from: string; to: string; children: ReactNode }) {
-  const uid = useId().replace(/:/g, "");
+function Scene({ from, children }: { from: string; to: string; children: ReactNode }) {
   return (
     <>
-      <defs>
-        <linearGradient id={`${uid}-bg`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={from} />
-          <stop offset="100%" stopColor={to} />
-        </linearGradient>
-      </defs>
-      <rect width="200" height="200" rx="32" fill={`url(#${uid}-bg)`} />
+      <rect width="200" height="200" fill={from} />
+      <rect width="200" height="200" fill="none" stroke="#141414" strokeWidth="8" />
       {children}
     </>
   );

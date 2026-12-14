@@ -11,8 +11,7 @@
     "e2e": "node scripts/e2e.mjs"
   },
   "dependencies": {
-    "@fontsource/baloo-2": "^5.3.1",
-    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/jost": "^5.3.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

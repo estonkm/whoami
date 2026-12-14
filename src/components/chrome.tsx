@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMedia } from "../media-context";
 import { QUESTION_WORD_AT_MS, WHO_AM_I_QUESTION } from "../question";
 import type { AvatarId, Player } from "../types";
@@ -209,42 +209,10 @@ function VoiceIcon({ muted }: { muted: boolean }) {
 
 export function LabSky() {
   return (
-    <div className="lab-sky" aria-hidden="true">
-      {Array.from({ length: 7 }, (_, index) => (
-        <span key={index} className={`bubble n${index + 1}`} />
-      ))}
-      <svg className="motif glass" viewBox="0 0 64 64">
-        <circle cx="26" cy="26" r="14" fill="none" stroke="#c6f54a" strokeWidth="4" />
-        <path d="M36 36l14 14" stroke="#2ee6c7" strokeWidth="5" strokeLinecap="round" />
-      </svg>
-      <svg className="motif atom" viewBox="0 0 64 64">
-        <ellipse cx="32" cy="32" rx="22" ry="8" fill="none" stroke="#7af0ff" strokeWidth="2.4" />
-        <ellipse cx="32" cy="32" rx="22" ry="8" fill="none" stroke="#c6f54a" strokeWidth="2.4" transform="rotate(60 32 32)" />
-        <ellipse cx="32" cy="32" rx="22" ry="8" fill="none" stroke="#ffb020" strokeWidth="2.4" transform="rotate(120 32 32)" />
-        <circle cx="32" cy="32" r="4" fill="#fff6c8" />
-      </svg>
-      <svg className="motif tube" viewBox="0 0 48 72">
-        <path d="M16 8h6v34a10 10 0 0 0 20 0V22h6v20a16 16 0 0 1-32 0V8z" fill="#16324a" />
-        <path d="M18 28h18v14a9 9 0 0 1-18 0V28z" fill="#2ee6c7" />
-        <circle cx="24" cy="36" r="2" fill="#fff" />
-        <circle cx="30" cy="42" r="1.4" fill="#eaffaa" />
-      </svg>
-      <svg className="motif scope" viewBox="0 0 72 72">
-        <path d="M18 50l16-28 8 6-16 28z" fill="#24345c" />
-        <circle cx="40" cy="22" r="12" fill="none" stroke="#c6f54a" strokeWidth="4" />
-        <circle cx="40" cy="22" r="5" fill="#7af0ff" />
-        <path d="M14 58h28" stroke="#ffb020" strokeWidth="4" strokeLinecap="round" />
-      </svg>
-      <svg className="motif prints" viewBox="0 0 80 48">
-        <ellipse cx="18" cy="28" rx="8" ry="12" fill="#7af0ff" transform="rotate(-18 18 28)" />
-        <ellipse cx="40" cy="22" rx="8" ry="12" fill="#c6f54a" transform="rotate(8 40 22)" />
-        <ellipse cx="62" cy="30" rx="8" ry="12" fill="#ffb020" transform="rotate(-12 62 30)" />
-      </svg>
-      <svg className="motif q" viewBox="0 0 48 64">
-        <text x="8" y="46" fill="#ffe56b" fontFamily="Baloo 2, Fredoka, sans-serif" fontSize="48" fontWeight="700">
-          ?
-        </text>
-      </svg>
+    <div className="bauhaus-field" aria-hidden="true">
+      <span className="mark circle xl field-circle" />
+      <span className="mark triangle xl field-triangle" />
+      <span className="mark square xl field-square" />
     </div>
   );
 }
@@ -299,41 +267,13 @@ export function Scoreboard({
   );
 }
 
-const CONFETTI_COLORS = ["#ef476f", "#ffd166", "#06d6a0", "#118ab2", "#ff8fab", "#f4a261", "#c77dff", "#fff6e8"];
-
 export function Confetti({ show }: { show: boolean }) {
-  const bits = useMemo(
-    () =>
-      Array.from({ length: 46 }, (_, id) => ({
-        id,
-        left: Math.random() * 100,
-        delay: Math.random() * 0.35,
-        duration: 1.5 + Math.random() * 1.3,
-        color: CONFETTI_COLORS[id % CONFETTI_COLORS.length],
-        size: 7 + Math.random() * 8,
-        drift: (Math.random() - 0.5) * 80,
-        round: id % 3 === 0,
-      })),
-    [],
-  );
   if (!show) return null;
   return (
-    <div className="confetti" aria-hidden="true">
-      {bits.map((bit) => (
-        <i
-          key={bit.id}
-          style={{
-            left: `${bit.left}%`,
-            width: bit.size,
-            height: bit.round ? bit.size : bit.size * 1.6,
-            background: bit.color,
-            borderRadius: bit.round ? "50%" : "2px",
-            animationDuration: `${bit.duration}s`,
-            animationDelay: `${bit.delay}s`,
-            transform: `translateX(${bit.drift}px)`,
-          }}
-        />
-      ))}
+    <div className="shape-pop" aria-hidden="true">
+      <span className="mark circle xl" />
+      <span className="mark triangle xl" />
+      <span className="mark square xl" />
     </div>
   );
 }

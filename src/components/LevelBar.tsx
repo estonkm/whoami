@@ -32,6 +32,7 @@ export function LevelBar({
 }) {
   const [open, setOpen] = useState<Level | null>(null);
   const picked = open ? levelInfo(open) : null;
+  const shapes = ["circle", "triangle", "square", "circle", "triangle"] as const;
 
   return (
     <div className={`level-bar tone-${tone}`}>
@@ -52,7 +53,10 @@ export function LevelBar({
               setOpen((current) => (current === level.id ? null : level.id));
             }}
           >
-            <span>Case {level.id}</span>
+            <span className="case-name">
+              <i className={`mark ${shapes[level.id - 1]}`} aria-hidden="true" />
+              Case {level.id}
+            </span>
             <small>{level.short}</small>
             <Stars n={earned} />
           </button>

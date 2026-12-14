@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { playCheer, playClockTick, playDrumroll, playFanfare, playHint, playQuestionMotif, playSoftReveal, playWobble, startMysteryHum, stopMysteryHum, stopQuestionMotif, unlockAudio } from "./audio";
+import { playCheer, playClockTick, playDrumroll, playFanfare, playHint, playQuestionMotif, playSoftReveal, playWobble, stopMysteryHum, stopQuestionMotif, unlockAudio } from "./audio";
 import { LabSky, Scoreboard, SoundDock } from "./components/chrome";
 import { FamilyDrawer } from "./components/FamilyDrawer";
 import { FinaleScreen } from "./components/FinaleScreen";
@@ -173,10 +173,7 @@ function Game() {
   }, [urgent, timerPaused, remainingSec <= 10]);
 
   useEffect(() => {
-    const thinking = phase === "play" && !holdingClues && !drumming && (!timeUp || funRound);
-    if (thinking) startMysteryHum();
-    else stopMysteryHum();
-    return () => stopMysteryHum();
+    stopMysteryHum();
   }, [phase, holdingClues, drumming, timeUp, funRound]);
 
   useEffect(() => () => clearDrum(), []);

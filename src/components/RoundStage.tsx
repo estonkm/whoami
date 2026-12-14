@@ -295,7 +295,7 @@ export function RoundStage({
             ) : timeUp && !funRound ? (
               <div className="time-up" role="status">
                 <p>Time's up!</p>
-                <p>The beaker is full. Peek at the answer for 0 points, or keep guessing just for fun.</p>
+                <p>The circle is full. Peek at the answer for 0 points, or keep guessing just for fun.</p>
                 <button type="button" className="btn primary block" onClick={onTimeReveal}>
                   Show the answer
                 </button>

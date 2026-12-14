@@ -114,7 +114,7 @@ export function SetupScreen({
           </button>
         ))}
       </div>
-      <p className="lede">The beaker fills from 0:00. A correct answer is worth a little more when you solve it quickly.</p>
+      <p className="lede">The circle fills from 0:00. A correct answer is worth a little more when you solve it quickly.</p>
 
       <h3 className="stack-title">A themed round?</h3>
       <div className="choice-row" role="radiogroup" aria-label="Topic">

@@ -38,6 +38,11 @@ export function TitleScreen({
       <div className="spot" aria-hidden="true" />
       <div className="title-hero">
         <p className="eyebrow">A science mystery</p>
+        <div className="bauhaus-row" aria-hidden="true">
+          <span className="mark circle" />
+          <span className="mark triangle" />
+          <span className="mark square" />
+        </div>
         <h1>
           <button type="button" className="drama-hit" onClick={replay}>
             <WhoAmIDrama animate={animate} />
