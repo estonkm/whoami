@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   WHO_AM_I_QUESTION,
   cancelQuestionIntro,
+  QUESTION_GAP_MS,
+  QUESTION_WORD_AT_MS,
   isCleanQuestionPhrase,
-  questionUtterance,
+  questionSpeechSteps,
   resetQuestionIntroForTests,
   runQuestionIntro,
   SILENT_CUE_MS,
@@ -59,15 +61,20 @@ function harness(options?: { holdQuestion?: boolean }): LogPorts {
 }
 
 describe("Who am I? question phrasing", () => {
-  it("is one connected question, not an ellipsis split", () => {
-    const uttered = questionUtterance();
-    expect(uttered.text).toBe("Who am I?");
-    expect(uttered.rate).toBeGreaterThanOrEqual(0.95);
-    expect(uttered.pitch).toBeGreaterThan(1);
-    expect(isCleanQuestionPhrase(uttered.text)).toBe(true);
-    expect(uttered.text.includes("…")).toBe(false);
-    expect(uttered.text.includes("...")).toBe(false);
-    expect(WHO_AM_I_QUESTION.split(/\s+/)).toEqual(["Who", "am", "I?"]);
+  it("speaks three slow words with pauses and a rising I", () => {
+    const steps = questionSpeechSteps();
+    expect(steps.map((step) => step.text)).toEqual(["Who", "am", "I?!"]);
+    expect(steps[0]?.gap).toBe(QUESTION_GAP_MS);
+    expect(steps[1]?.gap).toBe(QUESTION_GAP_MS);
+    expect(QUESTION_GAP_MS).toBeGreaterThanOrEqual(600);
+    expect(QUESTION_GAP_MS).toBeLessThanOrEqual(800);
+    expect(steps.every((step) => step.rate < 0.85)).toBe(true);
+    expect((steps[2]?.pitch ?? 0) > (steps[0]?.pitch ?? 1)).toBe(true);
+    expect(steps[2]?.pitch).toBeGreaterThan(1.2);
+    expect(isCleanQuestionPhrase(WHO_AM_I_QUESTION)).toBe(true);
+    expect(QUESTION_WORD_AT_MS[1] - QUESTION_WORD_AT_MS[0]).toBeGreaterThanOrEqual(700);
+    expect(QUESTION_WORD_AT_MS[2] - QUESTION_WORD_AT_MS[1]).toBeGreaterThanOrEqual(700);
+    expect(WHO_AM_I_QUESTION.includes("…")).toBe(false);
   });
 
   it("prefers a natural English voice over a robotic one", () => {

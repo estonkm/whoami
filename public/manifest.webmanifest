@@ -4,8 +4,8 @@
   "description": "A storybook riddle game for kids and grown-ups.",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#16122c",
-  "theme_color": "#16122c",
+  "background_color": "#14182e",
+  "theme_color": "#14182e",
   "icons": [
     {
       "src": "favicon.svg",

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { buildPool } from "../game";
-import type { AvatarId, FamilyRiddle, GameConfig, Level, Player } from "../types";
-import { AVATAR_IDS, LEVELS, TOPIC_LABEL, TOPICS } from "../types";
+import { DEFAULT_ROUND_LIMIT, buildPool } from "../game";
+import type { AvatarId, FamilyRiddle, GameConfig, Level, Player, RoundLimit } from "../types";
+import { AVATAR_IDS, TOPIC_LABEL, TOPICS, caseTitle } from "../types";
 import { Avatar } from "./chrome";
 import { LevelBar } from "./LevelBar";
 
@@ -25,6 +25,7 @@ export function SetupScreen({
   const [teamName, setTeamName] = useState("Our Team");
   const [soloAvatar, setSoloAvatar] = useState<AvatarId>("fox");
   const [count, setCount] = useState(2);
+  const [timeLimit, setTimeLimit] = useState<RoundLimit>(DEFAULT_ROUND_LIMIT);
   const [players, setPlayers] = useState<Player[]>(
     DEFAULT_AVATARS.map((avatar, index) => ({
       id: `p${index + 1}`,
@@ -43,12 +44,18 @@ export function SetupScreen({
     setPlayers((prev) => prev.map((player, i) => (i === index ? { ...player, ...patch } : player)));
   };
 
-  const levelName = LEVELS[level - 1]?.name ?? "Warm-Up";
+  const timers: { seconds: RoundLimit; label: string }[] = [
+    { seconds: 60, label: "1 min" },
+    { seconds: 120, label: "2 min" },
+    { seconds: 180, label: "3 min" },
+    { seconds: 300, label: "5 min" },
+    { seconds: 0, label: "Off" },
+  ];
 
   return (
     <section className="panel setup">
       <h2>Set the stage</h2>
-      <p className="lede">Every new game can start at Level 1. Pick another level when you want a bigger puzzle.</p>
+      <p className="lede">Every new game can start at Case 1. Pick another case when you want a bigger puzzle.</p>
       <LevelBar stars={stars} active={level} tone="light" intent="pick" onChoose={setLevel} />
 
       <div className="mode-grid" role="radiogroup" aria-label="Game mode">
@@ -93,6 +100,22 @@ export function SetupScreen({
         </div>
       )}
 
+      <h3 className="stack-title">Round timer</h3>
+      <div className="segment" role="radiogroup" aria-label="Round timer">
+        {timers.map((choice) => (
+          <button
+            key={choice.label}
+            type="button"
+            className={`seg ${timeLimit === choice.seconds ? "selected" : ""}`}
+            aria-pressed={timeLimit === choice.seconds}
+            onClick={() => setTimeLimit(choice.seconds)}
+          >
+            {choice.label}
+          </button>
+        ))}
+      </div>
+      <p className="lede">The beaker fills from 0:00. A correct answer is worth a little more when you solve it quickly.</p>
+
       <h3 className="stack-title">A themed round?</h3>
       <div className="choice-row" role="radiogroup" aria-label="Topic">
         <button type="button" className={`choice ${topic === "mix" ? "selected" : ""}`} aria-pressed={topic === "mix"} onClick={() => setTopic("mix")}>
@@ -116,7 +139,7 @@ export function SetupScreen({
       <p className={`pool-note ${pool.length ? "" : "warn"}`}>
         {pool.length === 0
           ? "No riddles in this mix yet. Add a family riddle or pick another shelf."
-          : `${pool.length} ${pool.length === 1 ? "mystery is" : "mysteries are"} waiting in Level ${level}: ${levelName}.`}
+          : `${pool.length} ${pool.length === 1 ? "mystery is" : "mysteries are"} waiting in ${caseTitle(level)}.`}
       </p>
 
       <button
@@ -132,10 +155,11 @@ export function SetupScreen({
             teamName,
             soloAvatar,
             players: players.slice(0, count),
+            timeLimit,
           })
         }
       >
-        Play Level {level}
+        Play Case {level}
       </button>
     </section>
   );

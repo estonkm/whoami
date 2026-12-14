@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMedia } from "../media-context";
-import { WHO_AM_I_QUESTION } from "../question";
+import { QUESTION_WORD_AT_MS, WHO_AM_I_QUESTION } from "../question";
 import type { AvatarId, Player } from "../types";
 
 const COLORS: Record<AvatarId, string> = {
@@ -178,12 +178,56 @@ function VoiceIcon({ muted }: { muted: boolean }) {
   );
 }
 
+export function LabSky() {
+  return (
+    <div className="lab-sky" aria-hidden="true">
+      {Array.from({ length: 7 }, (_, index) => (
+        <span key={index} className={`bubble n${index + 1}`} />
+      ))}
+      <svg className="motif glass" viewBox="0 0 64 64">
+        <circle cx="26" cy="26" r="14" fill="none" stroke="#c6f54a" strokeWidth="4" />
+        <path d="M36 36l14 14" stroke="#2ee6c7" strokeWidth="5" strokeLinecap="round" />
+      </svg>
+      <svg className="motif atom" viewBox="0 0 64 64">
+        <ellipse cx="32" cy="32" rx="22" ry="8" fill="none" stroke="#7af0ff" strokeWidth="2.4" />
+        <ellipse cx="32" cy="32" rx="22" ry="8" fill="none" stroke="#c6f54a" strokeWidth="2.4" transform="rotate(60 32 32)" />
+        <ellipse cx="32" cy="32" rx="22" ry="8" fill="none" stroke="#ffb020" strokeWidth="2.4" transform="rotate(120 32 32)" />
+        <circle cx="32" cy="32" r="4" fill="#fff6c8" />
+      </svg>
+      <svg className="motif tube" viewBox="0 0 48 72">
+        <path d="M16 8h6v34a10 10 0 0 0 20 0V22h6v20a16 16 0 0 1-32 0V8z" fill="#16324a" />
+        <path d="M18 28h18v14a9 9 0 0 1-18 0V28z" fill="#2ee6c7" />
+        <circle cx="24" cy="36" r="2" fill="#fff" />
+        <circle cx="30" cy="42" r="1.4" fill="#eaffaa" />
+      </svg>
+      <svg className="motif scope" viewBox="0 0 72 72">
+        <path d="M18 50l16-28 8 6-16 28z" fill="#24345c" />
+        <circle cx="40" cy="22" r="12" fill="none" stroke="#c6f54a" strokeWidth="4" />
+        <circle cx="40" cy="22" r="5" fill="#7af0ff" />
+        <path d="M14 58h28" stroke="#ffb020" strokeWidth="4" strokeLinecap="round" />
+      </svg>
+      <svg className="motif prints" viewBox="0 0 80 48">
+        <ellipse cx="18" cy="28" rx="8" ry="12" fill="#7af0ff" transform="rotate(-18 18 28)" />
+        <ellipse cx="40" cy="22" rx="8" ry="12" fill="#c6f54a" transform="rotate(8 40 22)" />
+        <ellipse cx="62" cy="30" rx="8" ry="12" fill="#ffb020" transform="rotate(-12 62 30)" />
+      </svg>
+      <svg className="motif q" viewBox="0 0 48 64">
+        <text x="8" y="46" fill="#ffe56b" fontFamily="Baloo 2, Fredoka, sans-serif" fontSize="48" fontWeight="700">
+          ?
+        </text>
+      </svg>
+    </div>
+  );
+}
+
 export function WhoAmIDrama({ animate, compact = false }: { animate: boolean; compact?: boolean }) {
+  const [who, am, eye] = QUESTION_WORD_AT_MS;
   return (
     <span
       className={`drama ${compact ? "compact" : ""} ${animate ? "play" : ""}`}
       data-question-phrase={WHO_AM_I_QUESTION}
       aria-label={WHO_AM_I_QUESTION}
+      style={{ ["--beat-who" as string]: `${who}ms`, ["--beat-am" as string]: `${am}ms`, ["--beat-i" as string]: `${eye}ms` }}
     >
       <span className="word w1">Who</span>
       <span className="word w2">am</span>

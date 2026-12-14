@@ -1,5 +1,5 @@
 import { mediaPrefs } from "./media";
-import { questionUtterance, WHO_AM_I_QUESTION } from "./question";
+import { questionSpeechSteps, WHO_AM_I_QUESTION } from "./question";
 
 interface SpeechStep {
   text: string;
@@ -12,8 +12,11 @@ let token = 0;
 let chosen: SpeechSynthesisVoice | null = null;
 let clip: HTMLAudioElement | null = null;
 let clipToken = 0;
+let speechPrimed = false;
+let watchdog = 0;
 
 const ROBOTIC = /espeak|robot|compact|zarvox|bad news|bells|boing|whisper|trinoids|albert|bahh/i;
+const TYPE_FALLBACK = "This browser can't hear guesses yet. You can type a guess!";
 
 /** Higher is warmer and more natural. Robotic system voices sink to the bottom. */
 export function voiceScore(voice: { name: string; lang: string }): number {
@@ -23,7 +26,7 @@ export function voiceScore(voice: { name: string; lang: string }): number {
   if (lang === "en-us" || lang === "en-gb") score += 4;
   const ranked: RegExp[] = [
     /neural|natural|premium|enhanced/i,
-    /jenny|aria|samantha|ava|emma|michelle|sonia|libby/i,
+    /jenny|aria|samantha|ava|emma|michelle|sonia|libby|ana/i,
     /google uk english female|google us english|microsoft zira|serena|karen|moira|fiona/i,
     /female/i,
   ];
@@ -51,8 +54,32 @@ export function canSpeak(): boolean {
   return synth() !== null;
 }
 
+function recognitionCtor(): (new () => SpeechRecognitionLike) | null {
+  if (typeof window === "undefined") return null;
+  return window.SpeechRecognition ?? window.webkitSpeechRecognition ?? null;
+}
+
 export function canListen(): boolean {
-  return typeof window !== "undefined" && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  if (typeof window === "undefined" || window.isSecureContext === false) return false;
+  return recognitionCtor() !== null;
+}
+
+/** A kid-facing reason listening is unavailable, or null when the mic can start. */
+export function listenBlocker(): string | null {
+  if (typeof window === "undefined") return TYPE_FALLBACK;
+  if (window.isSecureContext === false) return "Listening needs a secure page. You can type a guess!";
+  if (!recognitionCtor()) return TYPE_FALLBACK;
+  return null;
+}
+
+export function listenErrorMessage(code: string): string | null {
+  if (code === "aborted") return null;
+  if (code === "no-speech") return "I didn't catch that. Try again, or type it!";
+  if (code === "not-allowed" || code === "service-not-allowed") return "The microphone needs a yes. You can type a guess!";
+  if (code === "audio-capture") return "I can't find a microphone. You can type a guess!";
+  if (code === "network") return "I can't reach the listening service right now. You can type a guess!";
+  if (code === "language-not-supported") return TYPE_FALLBACK;
+  return "Let's use typing for this guess.";
 }
 
 function chooseVoice(synthesis: SpeechSynthesis): SpeechSynthesisVoice | null {
@@ -65,17 +92,43 @@ function chooseVoice(synthesis: SpeechSynthesis): SpeechSynthesisVoice | null {
 export function prepareVoices(): void {
   const synthesis = synth();
   if (!synthesis) return;
-  chooseVoice(synthesis);
-  synthesis.onvoiceschanged = () => chooseVoice(synthesis);
+  const refresh = () => chooseVoice(synthesis);
+  refresh();
+  synthesis.addEventListener("voiceschanged", refresh);
+  try {
+    synthesis.getVoices();
+  } catch {
+    /* Some engines throw until a gesture. */
+  }
+}
+
+function armWatchdog(): void {
+  window.clearInterval(watchdog);
+  watchdog = window.setInterval(() => {
+    try {
+      synth()?.resume();
+    } catch {
+      /* Ignore engines that throw while paused. */
+    }
+  }, 4000);
+}
+
+function clearWatchdog(): void {
+  window.clearInterval(watchdog);
 }
 
 export function cancelSpeech(): void {
   token += 1;
+  clearWatchdog();
   try {
     synth()?.cancel();
   } catch {
     /* Ignore browsers that throw on cancel. */
   }
+}
+
+export function resetSpeechPrime(): void {
+  speechPrimed = false;
 }
 
 function clipSource(): string {
@@ -107,17 +160,25 @@ export function stopQuestionClip(): void {
   }
 }
 
-/** Unlocks speech synthesis during the click that starts a riddle, so later clue lines are allowed to play. */
+/**
+ * Unlocks speech synthesis inside the Play tap.
+ * A zero-volume utterance is ignored on iOS, so this queues a very short,
+ * nearly silent syllable. Later clue lines can then speak outside the gesture.
+ */
 export function primeSpeech(): void {
   const synthesis = synth();
   if (!synthesis || !mediaPrefs.voice || mediaPrefs.volume <= 0.001) return;
   try {
     synthesis.resume();
-    const primer = new SpeechSynthesisUtterance(" ");
-    primer.volume = 0;
-    primer.rate = 2;
+    synthesis.getVoices();
+    if (speechPrimed) return;
+    const primer = new SpeechSynthesisUtterance("a");
+    primer.volume = 0.01;
+    primer.rate = 2.8;
+    primer.pitch = 0.5;
     primer.lang = "en-US";
     synthesis.speak(primer);
+    speechPrimed = true;
   } catch {
     /* Speech is optional. */
   }
@@ -142,11 +203,16 @@ export function playQuestionClip(onDone: () => void, onFail: () => void): void {
     /* ignore */
   }
   syncQuestionClipVolume();
+  let settled = false;
   const finish = () => {
-    if (mine === clipToken) onDone();
+    if (settled || mine !== clipToken) return;
+    settled = true;
+    onDone();
   };
   const fail = () => {
-    if (mine === clipToken) onFail();
+    if (settled || mine !== clipToken) return;
+    settled = true;
+    onFail();
   };
   clip.onended = finish;
   clip.onerror = fail;
@@ -170,6 +236,31 @@ export function playQuestionClip(onDone: () => void, onFail: () => void): void {
       fail();
     });
   }
+  // If the element never starts or never ends, still let the riddle begin.
+  window.setTimeout(() => {
+    if (!settled && mine === clipToken) finish();
+  }, 8000);
+}
+
+function whenVoicesReady(synthesis: SpeechSynthesis, fn: () => void): void {
+  if (synthesis.getVoices().length) {
+    fn();
+    return;
+  }
+  let ran = false;
+  const go = () => {
+    if (ran) return;
+    ran = true;
+    synthesis.removeEventListener("voiceschanged", go);
+    fn();
+  };
+  synthesis.addEventListener("voiceschanged", go);
+  try {
+    synthesis.getVoices();
+  } catch {
+    /* continue to the timeout */
+  }
+  window.setTimeout(go, 280);
 }
 
 function speakSteps(steps: SpeechStep[], onDone?: () => void): void {
@@ -179,44 +270,69 @@ function speakSteps(steps: SpeechStep[], onDone?: () => void): void {
     return;
   }
   const mine = ++token;
-  try {
-    synthesis.cancel();
-  } catch {
-    /* continue */
-  }
+  armWatchdog();
+  const finish = () => {
+    if (mine !== token) return;
+    clearWatchdog();
+    onDone?.();
+  };
+  const run = () => {
+    if (mine !== token || !mediaPrefs.voice) return;
+    try {
+      synthesis.cancel();
+    } catch {
+      /* continue */
+    }
+    try {
+      synthesis.resume();
+    } catch {
+      /* continue */
+    }
+    // Chrome drops an utterance spoken in the same turn as cancel().
+    window.setTimeout(() => utter(0), 50);
+  };
   const utter = (index: number) => {
     if (mine !== token || !mediaPrefs.voice) return;
     const step = steps[index];
     if (!step) {
-      onDone?.();
+      finish();
       return;
     }
     try {
+      synthesis.resume();
       const utterance = new SpeechSynthesisUtterance(step.text);
       utterance.rate = step.rate;
       utterance.pitch = step.pitch;
-      utterance.volume = Math.min(1, Math.max(0, mediaPrefs.volume));
+      utterance.volume = Math.min(1, Math.max(0.05, mediaPrefs.volume));
       utterance.lang = "en-US";
       const voice = chooseVoice(synthesis);
       if (voice) utterance.voice = voice;
-      const next = () => {
-        if (mine !== token) return;
-        if (index + 1 >= steps.length) onDone?.();
+      let moved = false;
+      const advance = () => {
+        if (moved || mine !== token) return;
+        moved = true;
+        window.clearTimeout(safety);
+        if (index + 1 >= steps.length) finish();
         else window.setTimeout(() => utter(index + 1), step.gap);
       };
-      utterance.onend = next;
-      utterance.onerror = next;
+      const safety = window.setTimeout(advance, Math.min(9000, 800 + step.text.length * 85));
+      utterance.onend = advance;
+      utterance.onerror = (event: SpeechSynthesisErrorEvent) => {
+        const code = event.error ?? "";
+        if ((code === "interrupted" || code === "canceled") && mine !== token) return;
+        advance();
+      };
       synthesis.speak(utterance);
     } catch {
-      onDone?.();
+      finish();
     }
   };
-  utter(0);
+  whenVoicesReady(synthesis, run);
 }
 
 export function speakQuestionPhrase(phrase: string = WHO_AM_I_QUESTION, onDone?: () => void): void {
-  const uttered = questionUtterance(phrase || WHO_AM_I_QUESTION);
-  speakSteps([{ text: uttered.text, rate: uttered.rate, pitch: uttered.pitch, gap: 0 }], onDone);
+  const steps = phrase === WHO_AM_I_QUESTION || !phrase ? questionSpeechSteps() : [{ text: phrase, rate: 0.72, pitch: 1.08, gap: 0 }];
+  speakSteps(steps, onDone);
 }
 
 export function speakClues(clue: string | string[]): void {
@@ -235,10 +351,11 @@ export function speakClues(clue: string | string[]): void {
   );
 }
 
-export function speakReveal(answer: string, fact: string): void {
+export function speakReveal(answer: string, fact: string, celebrate = false): void {
   const name = answer.replace(/\s+/g, " ").trim().slice(0, 40);
   const line = fact.replace(/\s+/g, " ").trim().slice(0, 180);
-  speakSteps([{ text: `${name}! ${line}`, rate: 0.96, pitch: 1.06, gap: 0 }]);
+  const lead = celebrate ? "Correct! " : "";
+  speakSteps([{ text: `${lead}${name}! ${line}`, rate: celebrate ? 0.94 : 0.96, pitch: celebrate ? 1.16 : 1.06, gap: 0 }]);
 }
 
 export function speakLine(text: string): void {
@@ -248,14 +365,14 @@ export function speakLine(text: string): void {
 }
 
 export function createRecognizer(): SpeechRecognitionLike | null {
-  const Ctor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+  const Ctor = recognitionCtor();
   if (!Ctor) return null;
   try {
     const rec = new Ctor();
     rec.lang = "en-US";
     rec.continuous = false;
-    rec.interimResults = false;
-    rec.maxAlternatives = 4;
+    rec.interimResults = true;
+    rec.maxAlternatives = 5;
     return rec;
   } catch {
     return null;

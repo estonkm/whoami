@@ -103,21 +103,96 @@ export function stopQuestionMotif(): void {
     try {
       osc.stop(now);
     } catch {
-      /* already stopped */
+      try {
+        osc.disconnect();
+      } catch {
+        /* already stopped */
+      }
     }
   }
 }
 
-/** A quiet upward chime that lifts with the spoken question mark. */
-export function playQuestionMotif(): void {
+/** A quiet upward chime. `delay` lines it up with the spoken "I?!". */
+export function playQuestionMotif(delay = 0): void {
   stopQuestionMotif();
   play((context, destination, when) => {
+    const start = when + Math.max(0, delay);
     const bucket: OscillatorNode[] = [];
-    tone(context, destination, when, 392, 0.2, "sine", 0.045, 440, bucket);
-    tone(context, destination, when + 0.14, 523.25, 0.22, "sine", 0.05, 622.25, bucket);
-    tone(context, destination, when + 0.28, 698.46, 0.4, "sine", 0.07, 1046.5, bucket);
-    tone(context, destination, when + 0.32, 1318.5, 0.22, "triangle", 0.018, undefined, bucket);
+    tone(context, destination, start, 392, 0.2, "sine", 0.045, 440, bucket);
+    tone(context, destination, start + 0.14, 523.25, 0.22, "sine", 0.05, 622.25, bucket);
+    tone(context, destination, start + 0.28, 698.46, 0.4, "sine", 0.07, 1046.5, bucket);
+    tone(context, destination, start + 0.32, 1318.5, 0.22, "triangle", 0.018, undefined, bucket);
     motifOscs = bucket;
+  });
+}
+
+let humNodes: { osc: OscillatorNode; gain: GainNode }[] = [];
+
+/** A soft thinking hum. It follows the master volume, so mute silences it. */
+export function startMysteryHum(): void {
+  if (humNodes.length) return;
+  try {
+    const context = ensure();
+    const destination = bus();
+    if (!context || !destination) return;
+    if (context.state === "suspended") void context.resume().catch(() => undefined);
+    const notes = [146.83, 196, 246.94];
+    humNodes = notes.map((freq, index) => {
+      const osc = context.createOscillator();
+      const gain = context.createGain();
+      osc.type = index === 2 ? "triangle" : "sine";
+      osc.frequency.value = freq;
+      osc.detune.value = index === 0 ? -8 : 6;
+      gain.gain.value = index === 0 ? 0.03 : 0.016;
+      osc.connect(gain);
+      gain.connect(destination);
+      osc.start();
+      return { osc, gain };
+    });
+  } catch {
+    humNodes = [];
+  }
+}
+
+export function stopMysteryHum(): void {
+  const dying = humNodes;
+  humNodes = [];
+  const now = ctx?.currentTime ?? 0;
+  for (const node of dying) {
+    try {
+      node.gain.gain.cancelScheduledValues(now);
+      node.gain.gain.setTargetAtTime(0.0001, now, 0.06);
+      node.osc.stop(now + 0.25);
+    } catch {
+      try {
+        node.osc.disconnect();
+      } catch {
+        /* already stopped */
+      }
+    }
+  }
+}
+
+/** A short, playful drumroll before the card flips. */
+export function playDrumroll(): void {
+  play((context, destination, when) => {
+    const hits = 9;
+    for (let i = 0; i < hits; i += 1) {
+      const t = when + i * Math.max(0.05, 0.11 - i * 0.007);
+      tone(context, destination, t, 196, 0.07, "sine", 0.06);
+      tone(context, destination, t, 392, 0.05, "triangle", 0.025);
+    }
+    tone(context, destination, when + 1.02, 523.25, 0.18, "sine", 0.07, 784);
+  });
+}
+
+let tock = false;
+
+/** A gentle clock tick. `fast` is the last few seconds before the limit. */
+export function playClockTick(fast = false): void {
+  tock = !tock;
+  play((context, destination, when) => {
+    tone(context, destination, when, tock ? 698 : 523, fast ? 0.045 : 0.06, "sine", fast ? 0.045 : 0.03);
   });
 }
 

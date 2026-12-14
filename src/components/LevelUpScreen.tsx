@@ -1,16 +1,19 @@
+import { formatClock } from "../game";
 import { Stars } from "./LevelBar";
 import { Confetti } from "./chrome";
 import type { Level } from "../types";
-import { levelInfo } from "../types";
+import { caseTitle, levelInfo } from "../types";
 
 export function LevelUpScreen({
   finished,
   stars,
+  seconds,
   onNext,
   onReplay,
 }: {
   finished: Level;
   stars: 1 | 2 | 3;
+  seconds: number;
   onNext: () => void;
   onReplay: () => void;
 }) {
@@ -24,14 +27,13 @@ export function LevelUpScreen({
         Level up!
       </p>
       <Stars n={stars} />
-      <h2>
-        {done.name} complete
-      </h2>
+      <h2>{caseTitle(done.id)} complete</h2>
+      <p className="lede">Time taken {formatClock(seconds)}.</p>
       <p className="lede">
-        You finished Level {done.id}. Next up is Level {next.id}: {next.name}. {next.blurb}
+        You finished Case {done.id}. Next up is {caseTitle(next.id)}. {next.blurb}
       </p>
       <button type="button" className="btn primary xl block" onClick={onNext}>
-        Play Level {next.id}
+        Play Case {next.id}
       </button>
       <button type="button" className="btn line block" onClick={onReplay}>
         Replay {done.name}

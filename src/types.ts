@@ -58,7 +58,11 @@ export interface RoundRecap {
   earned: number;
   correct: boolean;
   fact: string;
+  seconds: number;
 }
+
+/** Per-riddle limit in seconds. 0 turns the timer off. */
+export type RoundLimit = 0 | 60 | 120 | 180 | 300;
 
 export interface GameConfig {
   mode: "solo" | "pass";
@@ -68,6 +72,7 @@ export interface GameConfig {
   teamName: string;
   soloAvatar: AvatarId;
   players: Player[];
+  timeLimit: RoundLimit;
 }
 
 export interface LevelInfo {
@@ -103,6 +108,11 @@ export function isLevel(value: number): value is Level {
 
 export function levelInfo(level: Level): LevelInfo {
   return LEVELS[level - 1] ?? LEVELS[0];
+}
+
+export function caseTitle(level: Level): string {
+  const info = levelInfo(level);
+  return `Case ${info.id}: ${info.name}`;
 }
 
 export const AVATAR_IDS: AvatarId[] = [

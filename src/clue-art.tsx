@@ -76,7 +76,7 @@ function Recipe({ src }: { src: string }) {
                 y={n(1)}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                fontFamily="Nunito, sans-serif"
+                fontFamily="Fredoka, sans-serif"
                 fontSize={n(3) || 16}
                 fontWeight="800"
                 fill={a[4]}

@@ -36,7 +36,7 @@ export function TitleScreen({
       <div className="curtain left" aria-hidden="true" />
       <div className="curtain right" aria-hidden="true" />
       <div className="spot" aria-hidden="true" />
-      <p className="eyebrow">A storybook mystery</p>
+      <p className="eyebrow">A science mystery</p>
       <h1>
         <button type="button" className="drama-hit" onClick={replay}>
           <WhoAmIDrama animate={animate} />
@@ -49,7 +49,7 @@ export function TitleScreen({
           Play
         </button>
       </div>
-      <p className="tap-hint">Play starts Level 1 right away.</p>
+      <p className="tap-hint">Play starts Case 1 right away.</p>
       <LevelBar stars={stars} direct onChoose={onLevel} />
       <div className="title-actions">
         <button type="button" className="text-btn light" onClick={onSetup}>

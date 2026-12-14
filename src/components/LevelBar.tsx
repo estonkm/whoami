@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Level } from "../types";
-import { LEVELS, levelInfo } from "../types";
+import { LEVELS, caseTitle, levelInfo } from "../types";
 
 export function Stars({ n, of = 3 }: { n: number; of?: number }) {
   const filled = Math.max(0, Math.min(of, n));
@@ -43,7 +43,7 @@ export function LevelBar({
             type="button"
             className={`level-pill ${active === level.id ? "on" : ""}`}
             aria-pressed={active === level.id}
-            aria-label={`Level ${level.id}, ${level.name}, ${earned} of 3 stars`}
+            aria-label={`Case ${level.id}, ${level.name}, ${earned} of 3 stars`}
             onClick={() => {
               if (direct) {
                 onChoose(level.id);
@@ -52,7 +52,7 @@ export function LevelBar({
               setOpen((current) => (current === level.id ? null : level.id));
             }}
           >
-            <span>Level {level.id}</span>
+            <span>Case {level.id}</span>
             <small>{level.short}</small>
             <Stars n={earned} />
           </button>
@@ -62,7 +62,7 @@ export function LevelBar({
         <div className="level-pop">
           <p>
             <strong>
-              Level {picked.id}: {picked.name}
+              {caseTitle(picked.id)}
             </strong>
           </p>
           <p>{picked.blurb}</p>
@@ -76,7 +76,7 @@ export function LevelBar({
                 onChoose(level);
               }}
             >
-              {intent === "pick" ? `Choose Level ${picked.id}` : active === picked.id ? "Replay this level" : `Play Level ${picked.id}`}
+              {intent === "pick" ? `Choose Case ${picked.id}` : active === picked.id ? "Replay this case" : `Play Case ${picked.id}`}
             </button>
             <button type="button" className="text-btn" onClick={() => setOpen(null)}>
               Close

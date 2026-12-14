@@ -1,4 +1,5 @@
 import { Illustration } from "../art";
+import { formatClock } from "../game";
 import type { Player, RoundRecap } from "../types";
 import { TOPIC_LABEL } from "../types";
 import { Avatar, Confetti } from "./chrome";
@@ -17,6 +18,7 @@ export function FinaleScreen({
   onHome: () => void;
 }) {
   const top = Math.max(0, ...players.map((player) => player.score));
+  const seconds = recap.reduce((sum, item) => sum + item.seconds, 0);
   const winners = players.filter((player) => player.score === top);
   const title =
     players.length < 2
@@ -32,10 +34,9 @@ export function FinaleScreen({
       <div className="spot" aria-hidden="true" />
       <Confetti show />
       <div className="panel finale-card">
-        <p className="eyebrow" style={{ color: "#9a6b12" }}>
-          The curtain falls
-        </p>
+        <p className="eyebrow on-light">Case closed</p>
         <h2>{title}</h2>
+        <p className="lede">Time taken {formatClock(seconds)}.</p>
         <div className="winner-row">
           {winners.map((player) => (
             <div className="winner" key={player.id}>
@@ -65,7 +66,7 @@ export function FinaleScreen({
               <span>
                 <strong>{item.answer}</strong>
                 <br />
-                {TOPIC_LABEL[item.topic]} · {item.playerName}
+                {TOPIC_LABEL[item.topic]} · {item.playerName} · {formatClock(item.seconds)}
                 {item.correct ? "" : " peeked"}
               </span>
               <strong>{item.earned}</strong>

@@ -3,7 +3,7 @@ import { ClueArt } from "../clue-art";
 import { CLUE_PICKER, DEFAULT_PICKER_ID } from "../picker";
 import { sanitizeFamilyDraft } from "../storage";
 import type { ClueCard, FamilyRiddle, Level, Topic } from "../types";
-import { LEVELS, TOPIC_LABEL, TOPICS, levelInfo } from "../types";
+import { LEVELS, TOPIC_LABEL, TOPICS, caseTitle } from "../types";
 
 function blankClue(): ClueCard {
   return { text: "", artId: DEFAULT_PICKER_ID };
@@ -96,7 +96,7 @@ export function FamilyDrawer({
                 <p>
                   <strong>{riddle.answer}</strong>
                   <br />
-                  Level {riddle.level}: {levelInfo(riddle.level).name}
+                  {caseTitle(riddle.level)}
                   <br />
                   {riddle.clues[0]?.text}
                 </p>
@@ -159,7 +159,7 @@ export function FamilyDrawer({
             <select aria-label="Level" value={level} onChange={(event) => setLevel(Number(event.target.value) as Level)}>
               {LEVELS.map((item) => (
                 <option key={item.id} value={item.id}>
-                  Level {item.id}: {item.name}
+                  {caseTitle(item.id)}
                 </option>
               ))}
             </select>

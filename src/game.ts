@@ -4,6 +4,10 @@ import type { ClueCard, FamilyRiddle, Level, Riddle, Topic } from "./types";
 export const POINT_LADDER = [100, 75, 50, 25] as const;
 export const STARTER_CLUES = 3;
 export const MAX_EXTRAS = 3;
+/** Extra points for a correct answer, scaled by how much of the round limit is left. */
+export const SPEED_BONUS_MAX = 20;
+export const URGENT_SECONDS = 30;
+export const DEFAULT_ROUND_LIMIT = 300;
 
 export const NUDGES = [
   "Good try! The mystery is still hiding.",
@@ -19,6 +23,31 @@ export const NUDGES = [
 export function pointsForExtras(extrasUnlocked: number): number {
   const index = Math.max(0, Math.min(extrasUnlocked, POINT_LADDER.length - 1));
   return POINT_LADDER[index];
+}
+
+export function formatClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+}
+
+/** Small bonus for answering early. No bonus when the timer is off or the limit has passed. */
+export function speedBonus(elapsedSeconds: number, limitSeconds: number): number {
+  if (limitSeconds <= 0) return 0;
+  const remaining = Math.max(0, limitSeconds - elapsedSeconds);
+  const ratio = Math.min(1, remaining / limitSeconds);
+  return Math.round(SPEED_BONUS_MAX * ratio);
+}
+
+export function pointsForRound(
+  extrasUnlocked: number,
+  elapsedSeconds: number,
+  limitSeconds: number,
+  expired: boolean,
+): number {
+  if (expired) return 0;
+  return pointsForExtras(extrasUnlocked) + speedBonus(elapsedSeconds, limitSeconds);
 }
 
 export function extraCount(clues: ClueCard[]): number {

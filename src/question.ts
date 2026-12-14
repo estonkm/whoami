@@ -1,22 +1,38 @@
-/** One connected question, so the final "I?" can rise instead of flattening into a statement. */
+/** The on-screen question. Spoken as three separate words, never one rushed phrase. */
 export const WHO_AM_I_QUESTION = "Who am I?";
 
-/** How long the silent on-screen cue stays up when voice is off. */
-export const SILENT_CUE_MS = 880;
+/**
+ * When each word becomes audible in the recorded clip.
+ * Pauses between the words are about 0.72s. The visual cue uses the same beats.
+ */
+export const QUESTION_WORD_AT_MS = [90, 1060, 2130] as const;
 
-export interface QuestionUtterance {
+/** The upward chime lands with the excited "I?!". */
+export const QUESTION_CHIME_DELAY_SEC = 2.13;
+
+/** Silence after each of the first two spoken words in the Web Speech fallback. */
+export const QUESTION_GAP_MS = 700;
+
+/** How long the on-screen cue stays up when voice is off, long enough for the three words. */
+export const SILENT_CUE_MS = 3000;
+
+export interface QuestionStep {
   text: string;
   rate: number;
   pitch: number;
+  gap: number;
 }
 
 /**
- * Fallback prosody for the Web Speech API.
- * One utterance, a bright pitch, and a natural pace — ellipses and slow splits
- * make engines drop the rising question tune.
+ * Web Speech fallback: three slow words, a pause between each, and a higher
+ * pitch on the final "I?!" so the question rises.
  */
-export function questionUtterance(phrase: string = WHO_AM_I_QUESTION): QuestionUtterance {
-  return { text: phrase, rate: 1.02, pitch: 1.18 };
+export function questionSpeechSteps(): QuestionStep[] {
+  return [
+    { text: "Who", rate: 0.72, pitch: 1.02, gap: QUESTION_GAP_MS },
+    { text: "am", rate: 0.7, pitch: 1.08, gap: QUESTION_GAP_MS },
+    { text: "I?!", rate: 0.66, pitch: 1.34, gap: 0 },
+  ];
 }
 
 export function isCleanQuestionPhrase(text: string): boolean {
@@ -104,7 +120,7 @@ export function runQuestionIntro(
     return;
   }
 
-  const phrase = questionUtterance().text;
+  const phrase = WHO_AM_I_QUESTION;
   ports.playQuestion(phrase, reveal, () => {
     if (mine !== generation) return;
     ports.speakQuestion(phrase, reveal);
