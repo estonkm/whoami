@@ -17,6 +17,41 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 await page.addInitScript(() => {
   window.__whoami = { plays: [], spoken: [] };
+  class FakeRecognition {
+    start() {
+      this.onstart?.();
+      setTimeout(() => {
+        this.onresult?.({
+          results: [
+            {
+              isFinal: false,
+              length: 1,
+              0: { transcript: "ban" },
+            },
+          ],
+        });
+        this.onresult?.({
+          results: [
+            {
+              isFinal: true,
+              length: 2,
+              0: { transcript: "a bananna" },
+              1: { transcript: "banana" },
+            },
+          ],
+        });
+        this.onend?.();
+      }, 40);
+    }
+    stop() {
+      this.onend?.();
+    }
+    abort() {
+      this.onend?.();
+    }
+  }
+  window.SpeechRecognition = FakeRecognition;
+  window.webkitSpeechRecognition = FakeRecognition;
   const synth = window.speechSynthesis;
   if (synth && typeof synth.speak === "function") {
     const speak = synth.speak.bind(synth);
@@ -69,8 +104,11 @@ async function expectQuestionBeforeClues(label, playsBefore) {
   if (during.spoken.some((line) => line === "Who" || line === "am" || line.includes("…") || line.includes("..."))) {
     errors.push(`${label}: question was split (${during.spoken.join(" | ")})`);
   }
-  await page.locator("[data-question-cue='off']").waitFor({ timeout: 4000 });
+  await page.locator("[data-question-cue='off']").waitFor({ timeout: 7000 });
   await page.locator(".clue-card").first().waitFor({ timeout: 4000 });
+  await page.waitForTimeout(900);
+  const clueSpeech = await page.evaluate(() => window.__whoami.spoken.filter((line) => line.length > 12));
+  if (!clueSpeech.length) errors.push(`${label}: clues were not spoken`);
 }
 
 async function solveRound(label) {
@@ -92,7 +130,7 @@ try {
   await page.getByRole("button", { name: "Sound on" }).waitFor();
   await page.getByRole("button", { name: "Voice on" }).waitFor();
   await page.getByRole("slider", { name: "Volume" }).waitFor();
-  await page.getByText("Play starts Level 1 right away.").waitFor();
+  await page.getByText("Play starts Case 1 right away.").waitFor();
   await page.screenshot({ path: "/tmp/whoami-title.png" });
   if (await overflow()) errors.push("horizontal overflow on title desktop");
 
@@ -101,6 +139,31 @@ try {
   if (await overflow()) errors.push("horizontal overflow on title phone");
   await page.setViewportSize({ width: 768, height: 1024 });
   if (await overflow()) errors.push("horizontal overflow on title tablet");
+
+  for (const size of [
+    { width: 360, height: 640 },
+    { width: 390, height: 844 },
+    { width: 414, height: 896 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const title = await page.locator("h1").boundingBox();
+    const play = await page.getByRole("button", { name: "Play", exact: true }).boundingBox();
+    const fits = (name, box) => {
+      if (!box) {
+        errors.push(`${size.width} ${name} missing`);
+        return;
+      }
+      if (box.y < -1 || box.y + box.height > size.height + 1) {
+        errors.push(`${size.width} ${name} is not fully on screen (y ${Math.round(box.y)}, bottom ${Math.round(box.y + box.height)})`);
+      }
+    };
+    fits("title", title);
+    fits("Play", play);
+    if (title && title.y > 140) errors.push(`${size.width}: title starts too low (${Math.round(title.y)})`);
+    if (await overflow()) errors.push(`horizontal overflow on title ${size.width}`);
+    await page.screenshot({ path: `/tmp/whoami-title-${size.width}.png` });
+  }
   await page.setViewportSize({ width: 1280, height: 800 });
 
   const playsBeforeOpen = await playCount();
@@ -112,6 +175,7 @@ try {
   }
   await page.locator(".mystery").waitFor();
   await page.locator(".clue-card").first().waitFor({ timeout: 6000 });
+  await page.getByRole("timer", { name: "Round timer" }).waitFor();
   const level = await page.locator(".app-shell").getAttribute("data-level");
   const rid = await page.locator("[data-rid]").getAttribute("data-rid");
   if (level !== "1") throw new Error(`Expected level 1, got ${level}`);
@@ -120,6 +184,21 @@ try {
   await page.locator("[data-worth='100']").waitFor();
   if ((await page.locator(".topic-badge").count()) !== 0) throw new Error("Topic badge showed before the reveal");
   if ((await page.locator(".pics").count()) !== 0) throw new Error("Answer pictures should not be a guessing choice");
+
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const phoneMystery = await page.locator(".mystery").boundingBox();
+  const phoneClue = await page.locator(".clue-card").first().boundingBox();
+  if (!phoneMystery || phoneMystery.y < 0 || phoneMystery.y + phoneMystery.height > 641) {
+    errors.push("360 play: Who am I card is not fully on screen");
+  }
+  if (!phoneClue || phoneClue.y > 520 || phoneClue.y + phoneClue.height > 641) {
+    errors.push(
+      `360 play: clues are not on screen first (y ${phoneClue ? Math.round(phoneClue.y) : "missing"}, bottom ${phoneClue ? Math.round(phoneClue.y + phoneClue.height) : "missing"})`,
+    );
+  }
+  await page.screenshot({ path: "/tmp/whoami-play-360.png" });
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.getByRole("button", { name: /Get another clue/ }).click();
   await page.locator("[data-clues='4']").waitFor();
@@ -132,8 +211,9 @@ try {
   await page.getByLabel("Type a guess").fill("banana");
   await page.getByRole("button", { name: "Guess", exact: true }).click();
   await page.locator(".nudge").waitFor();
-  await page.getByRole("button", { name: /Say it|Listening/ }).click();
-  await page.waitForTimeout(300);
+  await page.getByRole("button", { name: "Say it" }).click();
+  await page.getByText(/Heard:/).waitFor({ timeout: 2000 });
+  await page.getByText(/I heard/).waitFor({ timeout: 2000 });
   await page.screenshot({ path: "/tmp/whoami-play.png" });
   if (await overflow()) errors.push("horizontal overflow during play");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -158,19 +238,20 @@ try {
   for (let round = 2; round <= 7; round += 1) await solveRound(`level 1 round ${round}`);
 
   await page.getByRole("heading", { name: /Warm-Up complete/ }).waitFor();
+  await page.getByText(/Time taken/).waitFor();
   await page.screenshot({ path: "/tmp/whoami-levelup.png" });
   const playsBeforeLevel = await playCount();
-  await page.getByRole("button", { name: "Play Level 2" }).click();
+  await page.getByRole("button", { name: "Play Case 2" }).click();
   await expectQuestionBeforeClues("level 2", playsBeforeLevel);
   if ((await page.locator(".app-shell").getAttribute("data-level")) !== "2") throw new Error("Did not advance to level 2");
   if ((await page.locator("[data-rid]").getAttribute("data-rid")) === "vaccine") throw new Error("Level 2 replayed the opener");
   if ((await page.locator(".clue-card").count()) !== 3) throw new Error("Level 2 did not open with 3 clues");
   await page.locator("[data-worth='100']").waitFor();
 
-  await page.getByRole("button", { name: /Level 5, Master Detective/ }).click();
+  await page.getByRole("button", { name: /Case 5, Master Detective/ }).click();
   await page.getByText("Poetic puzzles").waitFor();
   const playsBeforeFive = await playCount();
-  await page.getByRole("button", { name: "Play Level 5" }).click();
+  await page.getByRole("button", { name: "Play Case 5" }).click();
   await expectQuestionBeforeClues("level 5", playsBeforeFive);
   await page.locator("[data-level='5']").waitFor();
   if ((await page.locator(".clue-card").count()) < 3) throw new Error("Level selector did not start a riddle");
@@ -188,7 +269,7 @@ try {
   const mutedPhrase = await page.locator(".card-intro [data-question-phrase]").getAttribute("data-question-phrase");
   if (mutedPhrase !== "Who am I?") errors.push(`muted cue phrase was ${mutedPhrase || "missing"}`);
   if ((await page.locator(".clue-card").count()) !== 0) errors.push("muted cue showed clues immediately");
-  await page.locator(".clue-card").first().waitFor({ timeout: 4000 });
+  await page.locator(".clue-card").first().waitFor({ timeout: 6000 });
   if ((await playCount()) !== playsBeforeMute) errors.push("muted play still started the question clip");
   if ((await page.evaluate(() => window.__whoami.spoken.length)) !== spokenBeforeMute) {
     errors.push("muted play still spoke");
@@ -216,7 +297,7 @@ try {
   await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Family Riddles" }).click();
   await page.locator(".family-list").getByText("Moon boot").waitFor();
-  await page.locator(".family-list").getByText("Level 3: Clever Thinker").waitFor();
+  await page.locator(".family-list").getByText("Case 3: Clever Thinker").waitFor();
   await page.getByLabel("Starter clue 1").fill("I shine at breakfast and I am round and yellow.");
   await page.getByLabel("Starter clue 2").fill("A pan is my stage.");
   await page.getByLabel("Starter clue 3").fill("Syrup likes to sit on me.");

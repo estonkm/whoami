@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMedia } from "../media-context";
-import { WHO_AM_I_QUESTION } from "../question";
+import { QUESTION_WORD_AT_MS, WHO_AM_I_QUESTION } from "../question";
 import type { AvatarId, Player } from "../types";
 
 const COLORS: Record<AvatarId, string> = {
@@ -117,41 +117,70 @@ export function Avatar({ id, size = 48 }: { id: AvatarId; size?: number }) {
 
 export function SoundDock() {
   const media = useMedia();
+  const [open, setOpen] = useState(false);
   return (
-    <div className="sound-dock" role="group" aria-label="Sound and voice">
+    <>
       <button
         type="button"
-        className="dock-btn"
-        aria-pressed={media.sound}
-        aria-label={media.sound ? "Sound on" : "Sound off"}
-        onClick={() => media.setSound(!media.sound)}
+        className="gear-btn"
+        aria-label="Settings"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
       >
-        <SpeakerIcon muted={!media.sound} />
-        <span className="dock-label">{media.sound ? "Sound" : "Muted"}</span>
+        <GearIcon />
       </button>
-      <button
-        type="button"
-        className="dock-btn"
-        aria-pressed={media.voice}
-        aria-label={media.voice ? "Voice on" : "Voice off"}
-        onClick={() => media.setVoice(!media.voice)}
-      >
-        <VoiceIcon muted={!media.voice} />
-        <span className="dock-label">{media.voice ? "Voice" : "Quiet"}</span>
-      </button>
-      <label className="vol">
-        <span className="sr-only">Volume</span>
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={media.volume}
-          aria-valuetext={`${Math.round(media.volume * 100)} percent`}
-          onChange={(event) => media.setVolume(Number(event.target.value))}
-        />
-      </label>
-    </div>
+      {open && (
+        <button type="button" className="sheet-backdrop" aria-label="Close settings" onClick={() => setOpen(false)} />
+      )}
+      <div className={`sound-dock ${open ? "is-open" : ""}`} role="group" aria-label="Sound and voice">
+        <button type="button" className="sheet-close" onClick={() => setOpen(false)}>
+          Close
+        </button>
+        <button
+          type="button"
+          className="dock-btn"
+          aria-pressed={media.sound}
+          aria-label={media.sound ? "Sound on" : "Sound off"}
+          onClick={() => media.setSound(!media.sound)}
+        >
+          <SpeakerIcon muted={!media.sound} />
+          <span className="dock-label">{media.sound ? "Sound" : "Muted"}</span>
+        </button>
+        <button
+          type="button"
+          className="dock-btn"
+          aria-pressed={media.voice}
+          aria-label={media.voice ? "Voice on" : "Voice off"}
+          onClick={() => media.setVoice(!media.voice)}
+        >
+          <VoiceIcon muted={!media.voice} />
+          <span className="dock-label">{media.voice ? "Voice" : "Quiet"}</span>
+        </button>
+        <label className="vol">
+          <span className="sr-only">Volume</span>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={media.volume}
+            aria-valuetext={`${Math.round(media.volume * 100)} percent`}
+            onChange={(event) => media.setVolume(Number(event.target.value))}
+          />
+        </label>
+      </div>
+    </>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M19.14 12.94a7.5 7.5 0 0 0 .05-.94 7.5 7.5 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.3 7.3 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54a7.3 7.3 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.5 7.5 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.39 1.05.71 1.63.94l.36 2.54a.5.5 0 0 0 .5.42h3.84a.5.5 0 0 0 .5-.42l.36-2.54c.58-.23 1.13-.55 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"
+      />
+    </svg>
   );
 }
 
@@ -178,12 +207,24 @@ function VoiceIcon({ muted }: { muted: boolean }) {
   );
 }
 
+export function LabSky() {
+  return (
+    <div className="bauhaus-field" aria-hidden="true">
+      <span className="mark circle xl field-circle" />
+      <span className="mark triangle xl field-triangle" />
+      <span className="mark square xl field-square" />
+    </div>
+  );
+}
+
 export function WhoAmIDrama({ animate, compact = false }: { animate: boolean; compact?: boolean }) {
+  const [who, am, eye] = QUESTION_WORD_AT_MS;
   return (
     <span
       className={`drama ${compact ? "compact" : ""} ${animate ? "play" : ""}`}
       data-question-phrase={WHO_AM_I_QUESTION}
       aria-label={WHO_AM_I_QUESTION}
+      style={{ ["--beat-who" as string]: `${who}ms`, ["--beat-am" as string]: `${am}ms`, ["--beat-i" as string]: `${eye}ms` }}
     >
       <span className="word w1">Who</span>
       <span className="word w2">am</span>
@@ -226,41 +267,13 @@ export function Scoreboard({
   );
 }
 
-const CONFETTI_COLORS = ["#ef476f", "#ffd166", "#06d6a0", "#118ab2", "#ff8fab", "#f4a261", "#c77dff", "#fff6e8"];
-
 export function Confetti({ show }: { show: boolean }) {
-  const bits = useMemo(
-    () =>
-      Array.from({ length: 46 }, (_, id) => ({
-        id,
-        left: Math.random() * 100,
-        delay: Math.random() * 0.35,
-        duration: 1.5 + Math.random() * 1.3,
-        color: CONFETTI_COLORS[id % CONFETTI_COLORS.length],
-        size: 7 + Math.random() * 8,
-        drift: (Math.random() - 0.5) * 80,
-        round: id % 3 === 0,
-      })),
-    [],
-  );
   if (!show) return null;
   return (
-    <div className="confetti" aria-hidden="true">
-      {bits.map((bit) => (
-        <i
-          key={bit.id}
-          style={{
-            left: `${bit.left}%`,
-            width: bit.size,
-            height: bit.round ? bit.size : bit.size * 1.6,
-            background: bit.color,
-            borderRadius: bit.round ? "50%" : "2px",
-            animationDuration: `${bit.duration}s`,
-            animationDelay: `${bit.delay}s`,
-            transform: `translateX(${bit.drift}px)`,
-          }}
-        />
-      ))}
+    <div className="shape-pop" aria-hidden="true">
+      <span className="mark circle xl" />
+      <span className="mark triangle xl" />
+      <span className="mark square xl" />
     </div>
   );
 }

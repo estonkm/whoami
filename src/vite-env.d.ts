@@ -5,6 +5,7 @@ interface SpeechRecognitionAlternativeLike {
 }
 
 interface SpeechRecognitionResultLike {
+  readonly isFinal?: boolean;
   readonly length: number;
   [index: number]: SpeechRecognitionAlternativeLike;
 }
@@ -25,8 +26,11 @@ interface SpeechRecognitionLike extends EventTarget {
   start: () => void;
   stop: () => void;
   abort: () => void;
+  onstart: (() => void) | null;
+  onaudiostart: (() => void) | null;
   onresult: ((ev: SpeechRecognitionResultEventLike) => void) | null;
   onerror: ((ev: SpeechRecognitionErrorEventLike) => void) | null;
+  onnomatch: (() => void) | null;
   onend: (() => void) | null;
 }
 

@@ -1,20 +1,14 @@
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 interface ArtProps {
   letter: string;
 }
 
-function Scene({ from, to, children }: { from: string; to: string; children: ReactNode }) {
-  const uid = useId().replace(/:/g, "");
+function Scene({ from, children }: { from: string; to: string; children: ReactNode }) {
   return (
     <>
-      <defs>
-        <linearGradient id={`${uid}-bg`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={from} />
-          <stop offset="100%" stopColor={to} />
-        </linearGradient>
-      </defs>
-      <rect width="200" height="200" rx="32" fill={`url(#${uid}-bg)`} />
+      <rect width="200" height="200" fill={from} />
+      <rect width="200" height="200" fill="none" stroke="#141414" strokeWidth="8" />
       {children}
     </>
   );
@@ -156,8 +150,8 @@ function Magnet() {
       <path d="M58 48h28v62a28 28 0 0 0 56 0V48h28v66a52 52 0 0 1-104 0V48z" fill="#ef476f" />
       <path d="M58 48h28v24H58z" fill="#d90429" />
       <path d="M142 48h28v24h-28z" fill="#edf2f4" />
-      <text x="72" y="66" textAnchor="middle" fontSize="16" fontFamily="Nunito, sans-serif" fill="#fff" fontWeight="700">N</text>
-      <text x="156" y="66" textAnchor="middle" fontSize="16" fontFamily="Nunito, sans-serif" fill="#d90429" fontWeight="700">S</text>
+      <text x="72" y="66" textAnchor="middle" fontSize="16" fontFamily="Fredoka, sans-serif" fill="#fff" fontWeight="700">N</text>
+      <text x="156" y="66" textAnchor="middle" fontSize="16" fontFamily="Fredoka, sans-serif" fill="#d90429" fontWeight="700">S</text>
     </Scene>
   );
 }
@@ -242,7 +236,7 @@ function Echo() {
       <path d="M30 160l40-70h16l14 28h18l22-40h16l14 82z" fill="#8d6e63" />
       <path d="M48 90q20 8 10 20" fill="none" stroke="#4c8dff" strokeWidth="4" />
       <path d="M70 78q24 10 12 24" fill="none" stroke="#8ecae6" strokeWidth="3" />
-      <text x="64" y="70" fontFamily="Nunito, sans-serif" fontSize="16" fontWeight="800" fill="#241842">hello</text>
+      <text x="64" y="70" fontFamily="Fredoka, sans-serif" fontSize="16" fontWeight="800" fill="#241842">hello</text>
     </Scene>
   );
 }
@@ -483,7 +477,7 @@ function Monogram({ letter }: ArtProps) {
     <Scene from="#ffe8a3" to="#f4a261">
       <circle cx="100" cy="100" r="62" fill="#fff6e8" />
       <circle cx="100" cy="100" r="50" fill="none" stroke="#3a2158" strokeWidth="4" strokeDasharray="6 8" />
-      <text x="100" y="118" textAnchor="middle" fontFamily="Fraunces, Georgia, serif" fontSize="68" fontWeight="700" fill="#3a2158">
+      <text x="100" y="118" textAnchor="middle" fontFamily="Baloo 2, Fredoka, sans-serif" fontSize="68" fontWeight="700" fill="#3a2158">
         {glyph}
       </text>
     </Scene>

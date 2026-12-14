@@ -3,7 +3,7 @@ import { ART_IDS } from "./art";
 import { hasClueIcon } from "./clue-art";
 import { CLUE_SCENES, hasClueScene } from "./clue-scenes";
 import { parseBit } from "./clue-art";
-import { buildPool, dealLevel, dealRiddles, familyToRiddle, pointsForExtras, starsFor } from "./game";
+import { buildPool, dealLevel, dealRiddles, familyToRiddle, formatClock, pointsForExtras, pointsForRound, speedBonus, starsFor } from "./game";
 import { matchesAnswer } from "./match";
 import { CLUE_PICKER } from "./picker";
 import { STARTER_RIDDLES } from "./riddles";
@@ -136,6 +136,20 @@ describe("matchesAnswer", () => {
 });
 
 describe("game rules", () => {
+  it("adds a small speed bonus and formats the count-up clock", () => {
+    expect(formatClock(0)).toBe("0:00");
+    expect(formatClock(65)).toBe("1:05");
+    expect(formatClock(300)).toBe("5:00");
+    expect(speedBonus(0, 300)).toBe(20);
+    expect(speedBonus(150, 300)).toBe(10);
+    expect(speedBonus(300, 300)).toBe(0);
+    expect(speedBonus(12, 0)).toBe(0);
+    expect(pointsForRound(0, 0, 300, false)).toBe(120);
+    expect(pointsForRound(1, 150, 300, false)).toBe(85);
+    expect(pointsForRound(0, 10, 300, true)).toBe(0);
+    expect(pointsForRound(2, 20, 0, false)).toBe(50);
+  });
+
   it("drops points as extra clues are unlocked", () => {
     expect(pointsForExtras(0)).toBe(100);
     expect(pointsForExtras(1)).toBe(75);

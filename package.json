@@ -11,8 +11,7 @@
     "e2e": "node scripts/e2e.mjs"
   },
   "dependencies": {
-    "@fontsource/fraunces": "^5.2.8",
-    "@fontsource/nunito": "^5.2.7",
+    "@fontsource/jost": "^5.3.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

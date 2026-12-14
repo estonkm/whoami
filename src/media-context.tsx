@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { stopQuestionMotif, syncAudioGain } from "./audio";
 import { mediaPrefs } from "./media";
 import { cancelQuestionIntro } from "./question";
-import { cancelSpeech, preloadQuestionClip, prepareVoices, stopQuestionClip, syncQuestionClipVolume } from "./speech";
+import { cancelSpeech, preloadQuestionClip, prepareVoices, primeSpeech, resetSpeechPrime, stopQuestionClip, syncQuestionClipVolume } from "./speech";
 import { loadMedia, saveMedia, type SavedMedia } from "./storage";
 
 interface MediaApi extends SavedMedia {
@@ -44,10 +44,14 @@ export function MediaProvider({ children }: { children: ReactNode }) {
         return next;
       });
       if (partial.voice === false) {
+        resetSpeechPrime();
         cancelQuestionIntro();
         cancelSpeech();
         stopQuestionClip();
         stopQuestionMotif();
+      } else if (partial.voice === true) {
+        mediaPrefs.voice = true;
+        primeSpeech();
       } else if (partial.sound === false) {
         stopQuestionMotif();
       }

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { playCheer, playFanfare, playHint, playQuestionMotif, playSoftReveal, playWobble, stopQuestionMotif, unlockAudio } from "./audio";
-import { Scoreboard, SoundDock } from "./components/chrome";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { playCheer, playClockTick, playDrumroll, playFanfare, playHint, playQuestionMotif, playSoftReveal, playWobble, stopMysteryHum, stopQuestionMotif, unlockAudio } from "./audio";
+import { LabSky, Scoreboard, SoundDock } from "./components/chrome";
 import { FamilyDrawer } from "./components/FamilyDrawer";
 import { FinaleScreen } from "./components/FinaleScreen";
 import { HandoffScreen } from "./components/HandoffScreen";
@@ -9,15 +9,15 @@ import { LevelUpScreen } from "./components/LevelUpScreen";
 import { RoundStage } from "./components/RoundStage";
 import { SetupScreen } from "./components/SetupScreen";
 import { TitleScreen } from "./components/TitleScreen";
-import { buildPool, dealLevel, extraCount, nudgeFor, pointsForExtras, starsFor, visibleClues } from "./game";
+import { DEFAULT_ROUND_LIMIT, URGENT_SECONDS, buildPool, dealLevel, extraCount, nudgeFor, pointsForExtras, pointsForRound, starsFor, visibleClues } from "./game";
 import { matchesAnswer } from "./match";
 import { mediaPrefs } from "./media";
 import { MediaProvider } from "./media-context";
-import { cancelQuestionIntro, runQuestionIntro, WHO_AM_I_QUESTION, type QuestionPorts } from "./question";
+import { QUESTION_CHIME_DELAY_SEC, cancelQuestionIntro, runQuestionIntro, WHO_AM_I_QUESTION, type QuestionPorts } from "./question";
 import { cancelSpeech, playQuestionClip, primeSpeech, speakClues, speakLine, speakQuestionPhrase, speakReveal, stopQuestionClip } from "./speech";
 import { loadFamily, loadProgress, saveFamily, saveProgress, type Progress } from "./storage";
 import type { FamilyRiddle, GameConfig, Level, Player, Riddle, RoundRecap } from "./types";
-import { levelInfo } from "./types";
+import { caseTitle, levelInfo } from "./types";
 
 type Phase = "title" | "setup" | "handoff" | "play" | "reveal" | "levelup" | "finale";
 
@@ -28,7 +28,7 @@ const questionPorts: QuestionPorts = {
     stopQuestionMotif();
   },
   playMotif() {
-    playQuestionMotif();
+    playQuestionMotif(QUESTION_CHIME_DELAY_SEC);
   },
   playQuestion(phrase, onDone, onFallback) {
     if (phrase !== WHO_AM_I_QUESTION) {
@@ -57,6 +57,7 @@ const QUICK_PLAY: GameConfig = {
   teamName: "Our Team",
   soloAvatar: "fox",
   players: [],
+  timeLimit: DEFAULT_ROUND_LIMIT,
 };
 
 export default function App() {
@@ -80,21 +81,34 @@ function Game() {
   const [extrasUnlocked, setExtrasUnlocked] = useState(0);
   const [nudge, setNudge] = useState("");
   const [shakeKey, setShakeKey] = useState(0);
-  const [last, setLast] = useState<{ correct: boolean; earned: number } | null>(null);
+  const [last, setLast] = useState<{ correct: boolean; earned: number; bonus: number } | null>(null);
   const [history, setHistory] = useState<RoundRecap[]>([]);
-  const [run, setRun] = useState<{ earned: number }[]>([]);
+  const [run, setRun] = useState<{ earned: number; seconds: number }[]>([]);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [listening, setListening] = useState(false);
+  const [timeUp, setTimeUp] = useState(false);
+  const [funRound, setFunRound] = useState(false);
+  const [drumming, setDrumming] = useState(false);
   const [justStars, setJustStars] = useState<1 | 2 | 3>(1);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [holdingClues, setHoldingClues] = useState(false);
   const locked = useRef(false);
   const nudgeRef = useRef<string | null>(null);
   const extrasRef = useRef(0);
+  const elapsedRef = useRef(0);
+  const timeUpRef = useRef(false);
+  const noPointsRef = useRef(false);
+  const drumTimer = useRef<number | null>(null);
   extrasRef.current = extrasUnlocked;
 
   const riddle = rounds[roundIndex];
   const player = players[roundIndex % Math.max(players.length, 1)];
   const level = config?.level ?? 1;
-  const levelLabel = `Level ${level} · ${levelInfo(level).name}`;
+  const levelLabel = caseTitle(level);
+  const limitSec = config?.timeLimit ?? DEFAULT_ROUND_LIMIT;
+  const timerPaused = phase !== "play" || holdingClues || listening || drumming || timeUp;
+  const remainingSec = limitSec > 0 ? limitSec - elapsedMs / 1000 : Number.POSITIVE_INFINITY;
+  const urgent = limitSec > 0 && !timeUp && remainingSec <= URGENT_SECONDS && remainingSec > 0;
 
   useEffect(() => {
     const titles: Record<Phase, string> = {
@@ -109,8 +123,68 @@ function Game() {
     document.title = titles[phase];
   }, [phase, levelLabel]);
 
+  const clearDrum = () => {
+    if (drumTimer.current !== null) {
+      window.clearTimeout(drumTimer.current);
+      drumTimer.current = null;
+    }
+  };
+
+  const resetClock = () => {
+    clearDrum();
+    elapsedRef.current = 0;
+    timeUpRef.current = false;
+    noPointsRef.current = false;
+    setElapsedMs(0);
+    setTimeUp(false);
+    setFunRound(false);
+    setListening(false);
+    setDrumming(false);
+  };
+
+  useEffect(() => {
+    if (timerPaused) return;
+    const origin = performance.now();
+    const base = elapsedRef.current;
+    const id = window.setInterval(() => {
+      const next = base + (performance.now() - origin);
+      if (limitSec > 0 && next >= limitSec * 1000) {
+        elapsedRef.current = limitSec * 1000;
+        if (!timeUpRef.current) {
+          timeUpRef.current = true;
+          setTimeUp(true);
+          playClockTick(true);
+        }
+        setElapsedMs(limitSec * 1000);
+        return;
+      }
+      elapsedRef.current = next;
+      setElapsedMs(next);
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [timerPaused, limitSec]);
+
+  useEffect(() => {
+    if (!urgent || timerPaused) return;
+    const fast = remainingSec <= 10;
+    playClockTick(fast);
+    const id = window.setInterval(() => playClockTick(fast), fast ? 480 : 900);
+    return () => window.clearInterval(id);
+  }, [urgent, timerPaused, remainingSec <= 10]);
+
+  useEffect(() => {
+    stopMysteryHum();
+  }, [phase, holdingClues, drumming, timeUp, funRound]);
+
+  useEffect(() => () => clearDrum(), []);
+
+  const onListening = useCallback((next: boolean) => {
+    setListening(next);
+  }, []);
+
   const askWhoAmI = (lines?: string[]) => {
     void unlockAudio();
+    primeSpeech();
     runQuestionIntro(lines ?? [], { voice: mediaPrefs.voice, sound: mediaPrefs.sound }, questionPorts, {
       onCueStart: () => setHoldingClues(true),
       onCueEnd: () => setHoldingClues(false),
@@ -120,6 +194,7 @@ function Game() {
   const beginRound = (index: number, dealt = rounds) => {
     const next = dealt[index];
     if (!next) return;
+    resetClock();
     locked.current = false;
     nudgeRef.current = null;
     setRoundIndex(index);
@@ -136,6 +211,8 @@ function Game() {
     const pool = buildPool(nextConfig, family);
     const dealt = dealLevel(pool);
     if (!dealt.length) return;
+    clearDrum();
+    stopMysteryHum();
     cancelQuestionIntro();
     const roster = keepScores
       ? players
@@ -184,29 +261,45 @@ function Game() {
   const finish = (correct: boolean) => {
     if (locked.current || !riddle || !player) return;
     locked.current = true;
-    const earned = correct ? pointsForExtras(extrasRef.current) : 0;
-    setPlayers((prev) => prev.map((item) => (item.id === player.id ? { ...item, score: item.score + earned } : item)));
-    setLast({ correct, earned });
-    setRun((prev) => [...prev, { earned }]);
-    setHistory((prev) => [
-      ...prev,
-      {
-        answer: riddle.answer,
-        artId: riddle.artId,
-        letter: riddle.answer.slice(0, 1),
-        topic: riddle.topic,
-        playerId: player.id,
-        playerName: player.name,
-        earned,
-        correct,
-        fact: riddle.fact,
-      },
-    ]);
-    setPhase("reveal");
-    cancelQuestionIntro();
-    if (correct) playCheer();
-    else playSoftReveal();
-    if (mediaPrefs.voice) speakReveal(riddle.answer, riddle.fact);
+    const limit = config?.timeLimit ?? DEFAULT_ROUND_LIMIT;
+    const elapsedSeconds = elapsedRef.current / 1000;
+    const expired = timeUpRef.current || noPointsRef.current;
+    const earned = correct ? pointsForRound(extrasRef.current, elapsedSeconds, limit, expired) : 0;
+    const bonus = correct && !expired ? Math.max(0, earned - pointsForExtras(extrasRef.current)) : 0;
+    const seconds = Math.round(elapsedSeconds);
+    const solved = riddle;
+    const who = player;
+    setDrumming(true);
+    stopMysteryHum();
+    playDrumroll();
+    clearDrum();
+    drumTimer.current = window.setTimeout(() => {
+      drumTimer.current = null;
+      setDrumming(false);
+      setPlayers((prev) => prev.map((item) => (item.id === who.id ? { ...item, score: item.score + earned } : item)));
+      setLast({ correct, earned, bonus });
+      setRun((prev) => [...prev, { earned, seconds }]);
+      setHistory((prev) => [
+        ...prev,
+        {
+          answer: solved.answer,
+          artId: solved.artId,
+          letter: solved.answer.slice(0, 1),
+          topic: solved.topic,
+          playerId: who.id,
+          playerName: who.name,
+          earned,
+          correct,
+          fact: solved.fact,
+          seconds,
+        },
+      ]);
+      setPhase("reveal");
+      cancelQuestionIntro();
+      if (correct) playCheer();
+      else playSoftReveal();
+      if (mediaPrefs.voice) speakReveal(solved.answer, solved.fact, correct);
+    }, 1200);
   };
 
   const wrong = (prefix?: string) => {
@@ -253,7 +346,7 @@ function Game() {
         void unlockAudio();
         playFanfare();
         const upcoming = levelInfo(((config?.level ?? 1) + 1) as Level);
-        if (mediaPrefs.voice) speakLine(`Level up! ${upcoming.name} is ready.`);
+        if (mediaPrefs.voice) speakLine(`Case ${upcoming.id} is ready! ${upcoming.name}.`);
         return;
       }
       setPhase("finale");
@@ -277,6 +370,8 @@ function Game() {
   };
 
   const goHome = () => {
+    clearDrum();
+    stopMysteryHum();
     cancelQuestionIntro();
     locked.current = false;
     setConfirmEnd(false);
@@ -302,7 +397,8 @@ function Game() {
   const nextWorth = pointsForExtras(extrasUnlocked + 1);
 
   return (
-    <div className="app-shell" data-phase={phase} data-level={showChrome ? level : undefined}>
+      <div className="app-shell" data-phase={phase} data-level={showChrome ? level : undefined}>
+      <LabSky />
       <SoundDock />
       {showChrome && (
         <>
@@ -381,8 +477,22 @@ function Game() {
           flipped={phase === "reveal"}
           correct={last?.correct ?? false}
           earned={last?.earned ?? 0}
+          bonus={last?.bonus ?? 0}
           showCue={phase === "play" && holdingClues}
+          limitSec={limitSec}
+          elapsedMs={elapsedMs}
+          timerPaused={holdingClues || listening || drumming}
+          urgent={urgent}
+          timeUp={timeUp && phase === "play"}
+          funRound={funRound}
+          drumming={drumming}
           onHear={() => askWhoAmI(clues.map((clue) => clue.text))}
+          onListening={onListening}
+          onTimeReveal={() => finish(false)}
+          onKeepGuessing={() => {
+            noPointsRef.current = true;
+            setFunRound(true);
+          }}
           onExtra={useExtra}
           onType={guessText}
           onVoice={guessVoice}
@@ -403,6 +513,7 @@ function Game() {
         <LevelUpScreen
           finished={config.level}
           stars={justStars}
+          seconds={run.reduce((sum, item) => sum + item.seconds, 0)}
           onNext={() => launch({ ...config, level: (config.level + 1) as Level }, true)}
           onReplay={() => launch(config, true)}
         />
