@@ -1308,9 +1308,31 @@ button, .pic, .say { touch-action: manipulation; -webkit-tap-highlight-color: tr
   backdrop-filter: none;
 }
 .dock-btn, .vol { background: transparent; border-radius: 0; }
-.score-chip.on, .level-pill .stars b { color: #c9c2b2; }
+.level-pill .stars b { color: #8a8478; }
 .level-pill .stars b.on { color: var(--red); }
-.level-pill.on .stars b.on, .score-chip.on .stars b.on { color: var(--ink); }
+.level-pill.on .stars b { color: #5c564c; }
+.level-pill.on .stars b.on { color: var(--ink); }
+.score-chip.on,
+.score-chip.on strong,
+.score-chip.on small,
+.level-pill.on,
+.level-pill.on small,
+.btn.primary,
+.say,
+.topic-badge,
+.nudge,
+.drumroll {
+  color: var(--ink);
+}
+.score-chip.on .who small,
+.level-pill.on small {
+  opacity: 1;
+}
+.btn.teal,
+.how span,
+.step-num {
+  color: #fffdf8;
+}
 .score-chip.on, .level-pill.on, .tone-light .level-pill.on {
   background: var(--yellow);
   border-color: var(--ink);

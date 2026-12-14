@@ -37,7 +37,7 @@ export function TitleScreen({
       <div className="curtain right" aria-hidden="true" />
       <div className="spot" aria-hidden="true" />
       <div className="title-hero">
-        <p className="eyebrow">A science mystery</p>
+        <p className="eyebrow">A riddle game</p>
         <div className="bauhaus-row" aria-hidden="true">
           <span className="mark circle" />
           <span className="mark triangle" />
