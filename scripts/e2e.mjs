@@ -87,6 +87,7 @@ async function playCount() {
 }
 
 async function expectQuestionBeforeClues(label, playsBefore) {
+  const spokenBefore = await page.evaluate(() => window.__whoami.spoken.length);
   await page.locator("[data-question-cue='on']").waitFor({ timeout: 2500 });
   const during = await page.evaluate(() => ({
     phrase: document.querySelector(".card-intro [data-question-phrase]")?.getAttribute("data-question-phrase") || "",
@@ -101,8 +102,9 @@ async function expectQuestionBeforeClues(label, playsBefore) {
   if (!during.plays.some((src) => src.includes("/audio/who-am-i.mp3"))) {
     errors.push(`${label}: question clip missing (${during.plays.join(", ") || "none"})`);
   }
-  if (during.spoken.some((line) => line === "Who" || line === "am" || line.includes("…") || line.includes("..."))) {
-    errors.push(`${label}: question was split (${during.spoken.join(" | ")})`);
+  const freshSpoken = during.spoken.slice(spokenBefore);
+  if (freshSpoken.some((line) => line === "Who" || line === "am" || line.includes("…") || line.includes("..."))) {
+    errors.push(`${label}: question was split (${freshSpoken.join(" | ")})`);
   }
   await page.locator("[data-question-cue='off']").waitFor({ timeout: 7000 });
   await page.locator(".clue-card").first().waitFor({ timeout: 4000 });

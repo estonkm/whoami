@@ -10,12 +10,12 @@ import { RoundStage } from "./components/RoundStage";
 import { SetupScreen } from "./components/SetupScreen";
 import { TitleScreen } from "./components/TitleScreen";
 import { DEFAULT_ROUND_LIMIT, URGENT_SECONDS, buildPool, dealLevel, extraCount, nudgeFor, pointsForExtras, pointsForRound, starsFor, visibleClues } from "./game";
-import { matchesAnswer } from "./match";
+import { isNearMiss, matchesAnswer } from "./match";
 import { mediaPrefs } from "./media";
 import { MediaProvider } from "./media-context";
 import { QUESTION_CHIME_DELAY_SEC, cancelQuestionIntro, runQuestionIntro, WHO_AM_I_QUESTION, type QuestionPorts } from "./question";
-import { cancelSpeech, playQuestionClip, primeSpeech, speakClues, speakLine, speakQuestionPhrase, speakReveal, stopQuestionClip } from "./speech";
-import { loadFamily, loadProgress, saveFamily, saveProgress, type Progress } from "./storage";
+import { cancelSpeech, playQuestionClip, primeSpeech, speakClues, speakLine, speakQuestionPhrase, speakReveal, speakWrong, stopQuestionClip } from "./speech";
+import { loadFamily, loadProgress, loadRecentIds, rememberRiddle, saveFamily, saveProgress, type Progress } from "./storage";
 import type { FamilyRiddle, GameConfig, Level, Player, Riddle, RoundRecap } from "./types";
 import { caseTitle, levelInfo } from "./types";
 
@@ -209,7 +209,7 @@ function Game() {
 
   const launch = (nextConfig: GameConfig, keepScores: boolean) => {
     const pool = buildPool(nextConfig, family);
-    const dealt = dealLevel(pool);
+    const dealt = dealLevel(pool, Math.random, loadRecentIds());
     if (!dealt.length) return;
     clearDrum();
     stopMysteryHum();
@@ -295,6 +295,7 @@ function Game() {
         },
       ]);
       setPhase("reveal");
+      rememberRiddle(solved.id);
       cancelQuestionIntro();
       if (correct) playCheer();
       else playSoftReveal();
@@ -302,19 +303,27 @@ function Game() {
     }, 1200);
   };
 
-  const wrong = (prefix?: string) => {
+  const wrong = (prefix?: string, close = false) => {
     if (locked.current) return;
     setShakeKey((value) => value + 1);
     playWobble();
-    const line = nudgeFor(nudgeRef.current);
-    nudgeRef.current = line;
-    setNudge(prefix ? `${prefix} ${line}` : line);
+    if (close) {
+      const line = "That's close but not what I am looking for.";
+      nudgeRef.current = line;
+      setNudge(prefix ? `${prefix} ${line}` : line);
+    } else {
+      const line = nudgeFor(nudgeRef.current);
+      nudgeRef.current = line;
+      const heard = prefix ? `${prefix} That's not it.` : "That's not it.";
+      setNudge(`${heard} ${line}`);
+    }
+    if (mediaPrefs.voice) speakWrong(close);
   };
 
   const guessText = (value: string) => {
     if (!riddle || locked.current) return;
     if (matchesAnswer(value, riddle.answer, riddle.aliases)) finish(true);
-    else wrong();
+    else wrong(undefined, isNearMiss(value, riddle.answer, riddle.aliases));
   };
 
   const guessVoice = (candidates: string[]) => {
@@ -322,7 +331,7 @@ function Game() {
     const cleaned = candidates.map((item) => item.trim()).filter(Boolean);
     if (!cleaned.length) return;
     if (cleaned.some((item) => matchesAnswer(item, riddle.answer, riddle.aliases))) finish(true);
-    else wrong(`I heard “${cleaned[0].slice(0, 80)}”.`);
+    else wrong(`I heard “${cleaned[0].slice(0, 80)}”.`, cleaned.some((item) => isNearMiss(item, riddle.answer, riddle.aliases)));
   };
 
   const useExtra = () => {

@@ -314,7 +314,7 @@ export function RoundStage({
               </button>
             )}
             {funRound && <p className="note">Guessing for fun — this round won't add points.</p>}
-            <p className="guess-help">Say it, or type it.</p>
+            <p className="guess-help">Say who I am, or type it.</p>
             <button
               type="button"
               className={`say ${listening ? "listening" : ""}`}

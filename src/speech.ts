@@ -24,15 +24,19 @@ export function voiceScore(voice: { name: string; lang: string }): number {
   const lang = voice.lang.toLowerCase();
   let score = lang.startsWith("en") ? 20 : 0;
   if (lang === "en-us" || lang === "en-gb") score += 4;
-  const ranked: RegExp[] = [
-    /neural|natural|premium|enhanced/i,
-    /jenny|aria|samantha|ava|emma|michelle|sonia|libby|ana/i,
-    /google uk english female|google us english|microsoft zira|serena|karen|moira|fiona/i,
-    /female/i,
-  ];
-  ranked.forEach((pattern, index) => {
-    if (pattern.test(voice.name)) score += (ranked.length - index) * 8;
-  });
+  if (/neural|natural|premium|enhanced/i.test(voice.name)) score += 16;
+  // A grown-up male voice carries the question. Female voices stay available as a fallback.
+  if (
+    /andrew|guy|davis|christopher|eric|tony|ryan|george|daniel|james|brian|david|fred|aaron|rishi|malcolm|arthur|gordon|lee|alex|mark|oliver/i.test(
+      voice.name,
+    ) ||
+    /google uk english male|microsoft guy|microsoft david|microsoft mark|\bmale\b/i.test(voice.name)
+  ) {
+    score += 48;
+  }
+  if (/jenny|aria|samantha|ava|emma|michelle|sonia|libby|ana|zira|serena|karen|moira|fiona|female/i.test(voice.name)) {
+    score += 6;
+  }
   return score;
 }
 
@@ -341,14 +345,20 @@ export function speakClues(clue: string | string[]): void {
     .filter(Boolean)
     .slice(0, 6);
   if (!lines.length) return;
-  speakSteps(
-    lines.map((line, index) => ({
-      text: line,
-      rate: 0.92,
-      pitch: 1.04,
-      gap: index === lines.length - 1 ? 0 : 420,
-    })),
-  );
+  const steps: SpeechStep[] = lines.map((line) => ({
+    text: line,
+    rate: 0.9,
+    pitch: 0.94,
+    gap: 620,
+  }));
+  steps.push({ text: "Your turn.", rate: 0.88, pitch: 0.92, gap: 0 });
+  speakSteps(steps);
+}
+
+/** Spoken reply for a miss, then the question again, for kids who are not reading yet. */
+export function speakWrong(close: boolean): void {
+  const line = close ? "That's close but not what I am looking for." : "That's not it.";
+  speakSteps([{ text: line, rate: 0.88, pitch: 0.9, gap: 480 }, ...questionSpeechSteps()]);
 }
 
 export function speakReveal(answer: string, fact: string, celebrate = false): void {

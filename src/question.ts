@@ -5,10 +5,10 @@ export const WHO_AM_I_QUESTION = "Who am I?";
  * When each word becomes audible in the recorded clip.
  * Pauses between the words are about 0.72s. The visual cue uses the same beats.
  */
-export const QUESTION_WORD_AT_MS = [90, 1060, 2130] as const;
+export const QUESTION_WORD_AT_MS = [140, 990, 1860] as const;
 
-/** The upward chime lands with the excited "I?!". */
-export const QUESTION_CHIME_DELAY_SEC = 2.13;
+/** The upward chime lands with the questioning "I?!". */
+export const QUESTION_CHIME_DELAY_SEC = 1.86;
 
 /** Silence after each of the first two spoken words in the Web Speech fallback. */
 export const QUESTION_GAP_MS = 700;
@@ -24,14 +24,15 @@ export interface QuestionStep {
 }
 
 /**
- * Web Speech fallback: three slow words, a pause between each, and a higher
- * pitch on the final "I?!" so the question rises.
+ * Web Speech fallback when the recorded clip cannot play.
+ * A lower pitch keeps a grown-up voice from sounding like a child.
+ * The last word still rises, so "I?!" stays a question.
  */
 export function questionSpeechSteps(): QuestionStep[] {
   return [
-    { text: "Who", rate: 0.72, pitch: 1.02, gap: QUESTION_GAP_MS },
-    { text: "am", rate: 0.7, pitch: 1.08, gap: QUESTION_GAP_MS },
-    { text: "I?!", rate: 0.66, pitch: 1.34, gap: 0 },
+    { text: "Who", rate: 0.78, pitch: 0.88, gap: QUESTION_GAP_MS },
+    { text: "am", rate: 0.76, pitch: 0.9, gap: QUESTION_GAP_MS },
+    { text: "I?!", rate: 0.74, pitch: 1.18, gap: 0 },
   ];
 }
 

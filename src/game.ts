@@ -92,12 +92,32 @@ export function dealRiddles<T>(items: T[], count: number, rng: () => number = Ma
   return copy.slice(0, Math.min(Math.max(count, 0), copy.length));
 }
 
-/** Level 1 always opens with Vaccine when that riddle is in the pool. */
-export function dealLevel(pool: Riddle[], rng: () => number = Math.random): Riddle[] {
-  const opener = pool.find((riddle) => riddle.id === "vaccine");
-  const rest = pool.filter((riddle) => riddle.id !== "vaccine");
-  const shuffled = dealRiddles(rest, rest.length, rng);
-  return opener ? [opener, ...shuffled] : shuffled;
+/** How many riddles one visit to a case plays. The pool is larger, so the seven can change. */
+export const ROUND_COUNT = 7;
+
+/**
+ * Deal one visit to a case.
+ * Vaccine still opens a fresh Level 1. Recently played ids are skipped when
+ * enough new riddles remain, and otherwise they wait at the back of the line.
+ */
+export function dealLevel(pool: Riddle[], rng: () => number = Math.random, avoid: string[] = []): Riddle[] {
+  const avoided = new Set(avoid);
+  const fresh = pool.filter((riddle) => !avoided.has(riddle.id));
+  const source = fresh.length >= ROUND_COUNT ? fresh : pool;
+  const opener = source.find((riddle) => riddle.id === "vaccine" && !avoided.has(riddle.id));
+  const rest = source.filter((riddle) => riddle.id !== opener?.id);
+  const preferred = dealRiddles(
+    rest.filter((riddle) => !avoided.has(riddle.id)),
+    rest.length,
+    rng,
+  );
+  const repeats = dealRiddles(
+    rest.filter((riddle) => avoided.has(riddle.id)),
+    rest.length,
+    rng,
+  );
+  const ordered = opener ? [opener, ...preferred, ...repeats] : [...preferred, ...repeats];
+  return ordered.slice(0, Math.min(ROUND_COUNT, ordered.length));
 }
 
 export function starsFor(earned: number, rounds: number): 1 | 2 | 3 {

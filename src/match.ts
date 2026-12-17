@@ -95,3 +95,42 @@ export function matchesAnswer(guessRaw: string, answer: string, aliases: string[
 
   return false;
 }
+
+function commonPrefix(a: string, b: string): number {
+  const limit = Math.min(a.length, b.length);
+  let index = 0;
+  while (index < limit && a[index] === b[index]) index += 1;
+  return index;
+}
+
+/**
+ * A near miss is not a correct answer, but it is close enough to encourage.
+ * Closeness is the band just outside the accept window:
+ * one-letter slips on 4–5 letter words, one extra typo on longer words,
+ * a shared stem of at least four letters, or a single word from a longer alias.
+ * Words shorter than four letters stay a plain miss so "cat" is not "close" to "car".
+ */
+export function isNearMiss(guessRaw: string, answer: string, aliases: string[] = []): boolean {
+  if (matchesAnswer(guessRaw, answer, aliases)) return false;
+  const guessPhrase = normalizePhrase(guessRaw).join(" ");
+  const guessWords = normalizePhrase(guessRaw);
+  if (!guessPhrase || guessPhrase.length < 4) return false;
+
+  for (const target of [answer, ...aliases]) {
+    const phrase = normalizePhrase(target).join(" ");
+    const targetWords = normalizePhrase(target);
+    if (!phrase) continue;
+    const distance = levenshtein(guessPhrase, phrase);
+    const longer = Math.max(guessPhrase.length, phrase.length);
+    const shorter = Math.min(guessPhrase.length, phrase.length);
+    if (longer - shorter <= 3) {
+      if (shorter >= 4 && shorter < 6 && distance === 1) return true;
+      if (shorter >= 6 && longer <= 8 && distance === 2) return true;
+      if (longer > 8 && distance > 0 && distance <= 3) return true;
+      const stem = commonPrefix(guessPhrase, phrase);
+      if (stem >= 4 && longer - stem <= 4 && distance <= 4) return true;
+    }
+    if (targetWords.length > 1 && guessWords.length === 1 && targetWords.includes(guessWords[0])) return true;
+  }
+  return false;
+}
