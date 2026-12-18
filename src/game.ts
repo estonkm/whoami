@@ -9,17 +9,6 @@ export const SPEED_BONUS_MAX = 20;
 export const URGENT_SECONDS = 30;
 export const DEFAULT_ROUND_LIMIT = 300;
 
-export const NUDGES = [
-  "Good try! The mystery is still hiding.",
-  "Ooh, not quite. Want another look at the clues?",
-  "Nice idea! Try another guess.",
-  "Almost a storybook ending. Keep going!",
-  "That was brave guessing. The pictures are whispering.",
-  "Hmm, not this time. You've got this!",
-  "What a creative guess. The answer is still backstage.",
-  "So close in spirit! Give it another go.",
-];
-
 export function pointsForExtras(extrasUnlocked: number): number {
   const index = Math.max(0, Math.min(extrasUnlocked, POINT_LADDER.length - 1));
   return POINT_LADDER[index];
@@ -126,10 +115,4 @@ export function starsFor(earned: number, rounds: number): 1 | 2 | 3 {
   if (ratio >= 0.8) return 3;
   if (ratio >= 0.55) return 2;
   return 1;
-}
-
-export function nudgeFor(previous: string | null, rng: () => number = Math.random): string {
-  const choices = NUDGES.filter((line) => line !== previous);
-  const pool = choices.length ? choices : NUDGES;
-  return pool[Math.floor(rng() * pool.length)] ?? NUDGES[0];
 }

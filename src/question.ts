@@ -2,13 +2,13 @@
 export const WHO_AM_I_QUESTION = "Who am I?";
 
 /**
- * When each word becomes audible in the recorded clip.
- * Pauses between the words are about 0.72s. The visual cue uses the same beats.
+ * When each word becomes audible in Eston's "Who am I?" (take 2).
+ * A long pause follows "Who". "am" and "I" sit closer together. The visual cue uses the same beats.
  */
-export const QUESTION_WORD_AT_MS = [140, 990, 1860] as const;
+export const QUESTION_WORD_AT_MS = [80, 1600, 2040] as const;
 
-/** The upward chime lands with the questioning "I?!". */
-export const QUESTION_CHIME_DELAY_SEC = 1.86;
+/** The upward chime lands with the questioning "I". */
+export const QUESTION_CHIME_DELAY_SEC = 2.04;
 
 /** Silence after each of the first two spoken words in the Web Speech fallback. */
 export const QUESTION_GAP_MS = 700;

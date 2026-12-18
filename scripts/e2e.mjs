@@ -210,9 +210,33 @@ try {
   await page.locator("[data-worth='50']").waitFor();
   if ((await page.locator(".clue-card").count()) !== 5) throw new Error("Extra clues did not join the storyboard");
 
+  const playsBeforeMiss = await playCount();
   await page.getByLabel("Type a guess").fill("banana");
   await page.getByRole("button", { name: "Guess", exact: true }).click();
-  await page.locator(".nudge").waitFor();
+  await page.getByText("That's not what I'm looking for. Try again.").waitFor();
+  await page.waitForFunction(
+    (start) => {
+      const plays = window.__whoami.plays.slice(start);
+      return plays.some((src) => src.includes("/audio/not-looking.mp3")) && plays.some((src) => src.includes("/audio/who-am-i.mp3"));
+    },
+    playsBeforeMiss,
+    { timeout: 8000 },
+  );
+  const answerNow = await page.locator("[data-answer]").getAttribute("data-answer");
+  if (answerNow === "Vaccine") {
+    const playsBeforeClose = await playCount();
+    await page.getByLabel("Type a guess").fill("vaxxine");
+    await page.getByRole("button", { name: "Guess", exact: true }).click();
+    await page.getByText("That's close, but not what I'm looking for.").waitFor();
+    await page.waitForFunction(
+      (start) => {
+        const plays = window.__whoami.plays.slice(start);
+        return plays.some((src) => src.includes("/audio/close-looking.mp3")) && plays.some((src) => src.includes("/audio/who-am-i.mp3"));
+      },
+      playsBeforeClose,
+      { timeout: 9000 },
+    );
+  }
   await page.getByRole("button", { name: "Say it" }).click();
   await page.getByText(/Heard:/).waitFor({ timeout: 2000 });
   await page.getByText(/I heard/).waitFor({ timeout: 2000 });

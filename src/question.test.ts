@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   WHO_AM_I_QUESTION,
   cancelQuestionIntro,
+  QUESTION_CHIME_DELAY_SEC,
   QUESTION_GAP_MS,
   QUESTION_WORD_AT_MS,
   isCleanQuestionPhrase,
@@ -73,8 +74,10 @@ describe("Who am I? question phrasing", () => {
     expect((steps[2]?.pitch ?? 0) > (steps[0]?.pitch ?? 1)).toBe(true);
     expect(steps[2]?.pitch).toBeGreaterThan(1.1);
     expect(isCleanQuestionPhrase(WHO_AM_I_QUESTION)).toBe(true);
-    expect(QUESTION_WORD_AT_MS[1] - QUESTION_WORD_AT_MS[0]).toBeGreaterThanOrEqual(700);
-    expect(QUESTION_WORD_AT_MS[2] - QUESTION_WORD_AT_MS[1]).toBeGreaterThanOrEqual(700);
+    // Eston's take 2: a long pause after "Who", then "am" and "I" close together.
+    expect(QUESTION_WORD_AT_MS[1] - QUESTION_WORD_AT_MS[0]).toBeGreaterThanOrEqual(1000);
+    expect(QUESTION_WORD_AT_MS[2]).toBeGreaterThan(QUESTION_WORD_AT_MS[1]);
+    expect(QUESTION_CHIME_DELAY_SEC * 1000).toBe(QUESTION_WORD_AT_MS[2]);
     expect(WHO_AM_I_QUESTION.includes("…")).toBe(false);
   });
 

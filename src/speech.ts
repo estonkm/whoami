@@ -10,7 +10,6 @@ interface SpeechStep {
 
 let token = 0;
 let chosen: SpeechSynthesisVoice | null = null;
-let clip: HTMLAudioElement | null = null;
 let clipToken = 0;
 let speechPrimed = false;
 let watchdog = 0;
@@ -135,33 +134,63 @@ export function resetSpeechPrime(): void {
   speechPrimed = false;
 }
 
-function clipSource(): string {
-  return `${import.meta.env.BASE_URL}audio/who-am-i.mp3`;
+export const MISS_LINE = "That's not what I'm looking for. Try again.";
+export const CLOSE_LINE = "That's close, but not what I'm looking for.";
+
+const CLIP_FILES = {
+  who: "who-am-i.mp3",
+  miss: "not-looking.mp3",
+  close: "close-looking.mp3",
+} as const;
+
+type ClipId = keyof typeof CLIP_FILES;
+
+const clips = new Map<ClipId, HTMLAudioElement>();
+
+function audioFor(id: ClipId): HTMLAudioElement | null {
+  if (typeof Audio === "undefined") return null;
+  let element = clips.get(id);
+  if (!element) {
+    element = new Audio(`${import.meta.env.BASE_URL}audio/${CLIP_FILES[id]}`);
+    element.preload = "auto";
+    clips.set(id, element);
+  }
+  element.volume = Math.min(1, Math.max(0, mediaPrefs.volume));
+  return element;
+}
+
+function pauseClips(): void {
+  clips.forEach((element) => {
+    element.onended = null;
+    element.onerror = null;
+    try {
+      element.pause();
+    } catch {
+      /* already stopped */
+    }
+  });
 }
 
 export function preloadQuestionClip(): void {
-  if (typeof Audio === "undefined") return;
-  if (!clip) {
-    clip = new Audio(clipSource());
-    clip.preload = "auto";
-  }
+  (Object.keys(CLIP_FILES) as ClipId[]).forEach((id) => {
+    try {
+      audioFor(id)?.load();
+    } catch {
+      /* a failed preload falls back to speech synthesis */
+    }
+  });
 }
 
 export function syncQuestionClipVolume(): void {
-  if (!clip) return;
-  clip.volume = Math.min(1, Math.max(0, mediaPrefs.volume));
+  const volume = Math.min(1, Math.max(0, mediaPrefs.volume));
+  clips.forEach((element) => {
+    element.volume = volume;
+  });
 }
 
 export function stopQuestionClip(): void {
   clipToken += 1;
-  if (!clip) return;
-  clip.onended = null;
-  clip.onerror = null;
-  try {
-    clip.pause();
-  } catch {
-    /* ignore */
-  }
+  pauseClips();
 }
 
 /**
@@ -188,48 +217,35 @@ export function primeSpeech(): void {
   }
 }
 
-export function playQuestionClip(onDone: () => void, onFail: () => void): void {
-  if (!mediaPrefs.voice || mediaPrefs.volume <= 0.001) {
+function playOne(id: ClipId, mine: number, onDone: () => void, onFail: () => void): void {
+  const element = audioFor(id);
+  if (!element || mine !== clipToken) {
     onFail();
     return;
   }
-  preloadQuestionClip();
-  if (!clip) {
-    onFail();
-    return;
-  }
-  const mine = ++clipToken;
-  clip.onended = null;
-  clip.onerror = null;
-  try {
-    clip.pause();
-  } catch {
-    /* ignore */
-  }
+  pauseClips();
   syncQuestionClipVolume();
   let settled = false;
-  const finish = () => {
+  const finish = (ok: boolean) => {
     if (settled || mine !== clipToken) return;
     settled = true;
-    onDone();
+    window.clearTimeout(timer);
+    if (ok) onDone();
+    else onFail();
   };
-  const fail = () => {
-    if (settled || mine !== clipToken) return;
-    settled = true;
-    onFail();
-  };
-  clip.onended = finish;
-  clip.onerror = fail;
+  const timer = window.setTimeout(() => finish(true), 8000);
+  element.onended = () => finish(true);
+  element.onerror = () => finish(false);
   try {
-    clip.currentTime = 0;
+    element.currentTime = 0;
   } catch {
     /* The element may not have metadata yet. play() still starts at the beginning. */
   }
   let pending: Promise<void> | void;
   try {
-    pending = clip.play();
+    pending = element.play();
   } catch {
-    fail();
+    finish(false);
     return;
   }
   if (pending && typeof pending.catch === "function") {
@@ -237,13 +253,42 @@ export function playQuestionClip(onDone: () => void, onFail: () => void): void {
       if (mine !== clipToken) return;
       const name = error instanceof DOMException ? error.name : "";
       if (name === "AbortError") return;
-      fail();
+      finish(false);
     });
   }
-  // If the element never starts or never ends, still let the riddle begin.
-  window.setTimeout(() => {
-    if (!settled && mine === clipToken) finish();
-  }, 8000);
+}
+
+/** Play recorded phrases in order. onFail runs when the first phrase cannot start. */
+export function playClipSequence(ids: ClipId[], onDone: () => void, onFail: () => void): void {
+  if (!mediaPrefs.voice || mediaPrefs.volume <= 0.001 || ids.length === 0) {
+    onFail();
+    return;
+  }
+  const mine = ++clipToken;
+  const next = (index: number) => {
+    if (mine !== clipToken) return;
+    const id = ids[index];
+    if (!id) {
+      onDone();
+      return;
+    }
+    playOne(
+      id,
+      mine,
+      () => next(index + 1),
+      () => {
+        if (mine !== clipToken) return;
+        if (index === 0) onFail();
+        else onDone();
+      },
+    );
+  };
+  next(0);
+}
+
+/** Play the recorded question. Calls onDone when it finishes, onFail if it cannot play. */
+export function playQuestionClip(onDone: () => void, onFail: () => void): void {
+  playClipSequence(["who"], onDone, onFail);
 }
 
 function whenVoicesReady(synthesis: SpeechSynthesis, fn: () => void): void {
@@ -355,10 +400,20 @@ export function speakClues(clue: string | string[]): void {
   speakSteps(steps);
 }
 
-/** Spoken reply for a miss, then the question again, for kids who are not reading yet. */
+/** Eston's reply for a miss, then his question again. Speech synthesis covers a missing clip. */
 export function speakWrong(close: boolean): void {
-  const line = close ? "That's close but not what I am looking for." : "That's not it.";
-  speakSteps([{ text: line, rate: 0.88, pitch: 0.9, gap: 480 }, ...questionSpeechSteps()]);
+  const line = close ? CLOSE_LINE : MISS_LINE;
+  const first: ClipId = close ? "close" : "miss";
+  cancelSpeech();
+  playClipSequence(
+    [first],
+    () => {
+      playClipSequence(["who"], () => undefined, () => speakSteps(questionSpeechSteps()));
+    },
+    () => {
+      speakSteps([{ text: line, rate: 0.88, pitch: 0.9, gap: 480 }, ...questionSpeechSteps()]);
+    },
+  );
 }
 
 export function speakReveal(answer: string, fact: string, celebrate = false): void {

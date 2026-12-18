@@ -9,12 +9,12 @@ import { LevelUpScreen } from "./components/LevelUpScreen";
 import { RoundStage } from "./components/RoundStage";
 import { SetupScreen } from "./components/SetupScreen";
 import { TitleScreen } from "./components/TitleScreen";
-import { DEFAULT_ROUND_LIMIT, URGENT_SECONDS, buildPool, dealLevel, extraCount, nudgeFor, pointsForExtras, pointsForRound, starsFor, visibleClues } from "./game";
+import { DEFAULT_ROUND_LIMIT, URGENT_SECONDS, buildPool, dealLevel, extraCount, pointsForExtras, pointsForRound, starsFor, visibleClues } from "./game";
 import { isNearMiss, matchesAnswer } from "./match";
 import { mediaPrefs } from "./media";
 import { MediaProvider } from "./media-context";
 import { QUESTION_CHIME_DELAY_SEC, cancelQuestionIntro, runQuestionIntro, WHO_AM_I_QUESTION, type QuestionPorts } from "./question";
-import { cancelSpeech, playQuestionClip, primeSpeech, speakClues, speakLine, speakQuestionPhrase, speakReveal, speakWrong, stopQuestionClip } from "./speech";
+import { CLOSE_LINE, MISS_LINE, cancelSpeech, playQuestionClip, primeSpeech, speakClues, speakLine, speakQuestionPhrase, speakReveal, speakWrong, stopQuestionClip } from "./speech";
 import { loadFamily, loadProgress, loadRecentIds, rememberRiddle, saveFamily, saveProgress, type Progress } from "./storage";
 import type { FamilyRiddle, GameConfig, Level, Player, Riddle, RoundRecap } from "./types";
 import { caseTitle, levelInfo } from "./types";
@@ -93,7 +93,6 @@ function Game() {
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [holdingClues, setHoldingClues] = useState(false);
   const locked = useRef(false);
-  const nudgeRef = useRef<string | null>(null);
   const extrasRef = useRef(0);
   const elapsedRef = useRef(0);
   const timeUpRef = useRef(false);
@@ -196,7 +195,6 @@ function Game() {
     if (!next) return;
     resetClock();
     locked.current = false;
-    nudgeRef.current = null;
     setRoundIndex(index);
     setExtrasUnlocked(0);
     setNudge("");
@@ -307,16 +305,8 @@ function Game() {
     if (locked.current) return;
     setShakeKey((value) => value + 1);
     playWobble();
-    if (close) {
-      const line = "That's close but not what I am looking for.";
-      nudgeRef.current = line;
-      setNudge(prefix ? `${prefix} ${line}` : line);
-    } else {
-      const line = nudgeFor(nudgeRef.current);
-      nudgeRef.current = line;
-      const heard = prefix ? `${prefix} That's not it.` : "That's not it.";
-      setNudge(`${heard} ${line}`);
-    }
+    const line = close ? CLOSE_LINE : MISS_LINE;
+    setNudge(prefix ? `${prefix} ${line}` : line);
     if (mediaPrefs.voice) speakWrong(close);
   };
 
