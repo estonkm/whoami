@@ -5,6 +5,8 @@ import { isLevel, TOPICS } from "./types";
 const FAMILY_KEY = "whoami.familyRiddles.v1";
 const SETTINGS_KEY = "whoami.settings.v1";
 const PROGRESS_KEY = "whoami.progress.v1";
+const RECENT_KEY = "whoami.recentRiddles.v1";
+const RECENT_LIMIT = 40;
 
 export interface SavedMedia {
   sound: boolean;
@@ -203,6 +205,29 @@ export function loadMedia(): SavedMedia {
 export function saveMedia(settings: SavedMedia): void {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    /* Ignore private-mode storage failures. */
+  }
+}
+
+/** Ids of riddles this browser has played lately, oldest first. */
+export function loadRecentIds(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((id): id is string => typeof id === "string" && id.length > 0).slice(-RECENT_LIMIT);
+  } catch {
+    return [];
+  }
+}
+
+export function rememberRiddle(id: string): void {
+  if (!id) return;
+  try {
+    const next = [...loadRecentIds().filter((item) => item !== id), id].slice(-RECENT_LIMIT);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
   } catch {
     /* Ignore private-mode storage failures. */
   }

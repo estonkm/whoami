@@ -87,6 +87,7 @@ async function playCount() {
 }
 
 async function expectQuestionBeforeClues(label, playsBefore) {
+  const spokenBefore = await page.evaluate(() => window.__whoami.spoken.length);
   await page.locator("[data-question-cue='on']").waitFor({ timeout: 2500 });
   const during = await page.evaluate(() => ({
     phrase: document.querySelector(".card-intro [data-question-phrase]")?.getAttribute("data-question-phrase") || "",
@@ -101,8 +102,9 @@ async function expectQuestionBeforeClues(label, playsBefore) {
   if (!during.plays.some((src) => src.includes("/audio/who-am-i.mp3"))) {
     errors.push(`${label}: question clip missing (${during.plays.join(", ") || "none"})`);
   }
-  if (during.spoken.some((line) => line === "Who" || line === "am" || line.includes("…") || line.includes("..."))) {
-    errors.push(`${label}: question was split (${during.spoken.join(" | ")})`);
+  const freshSpoken = during.spoken.slice(spokenBefore);
+  if (freshSpoken.some((line) => line === "Who" || line === "am" || line.includes("…") || line.includes("..."))) {
+    errors.push(`${label}: question was split (${freshSpoken.join(" | ")})`);
   }
   await page.locator("[data-question-cue='off']").waitFor({ timeout: 7000 });
   await page.locator(".clue-card").first().waitFor({ timeout: 4000 });
@@ -208,9 +210,33 @@ try {
   await page.locator("[data-worth='50']").waitFor();
   if ((await page.locator(".clue-card").count()) !== 5) throw new Error("Extra clues did not join the storyboard");
 
+  const playsBeforeMiss = await playCount();
   await page.getByLabel("Type a guess").fill("banana");
   await page.getByRole("button", { name: "Guess", exact: true }).click();
-  await page.locator(".nudge").waitFor();
+  await page.getByText("That's not what I'm looking for. Try again.").waitFor();
+  await page.waitForFunction(
+    (start) => {
+      const plays = window.__whoami.plays.slice(start);
+      return plays.some((src) => src.includes("/audio/not-looking.mp3")) && plays.some((src) => src.includes("/audio/who-am-i.mp3"));
+    },
+    playsBeforeMiss,
+    { timeout: 8000 },
+  );
+  const answerNow = await page.locator("[data-answer]").getAttribute("data-answer");
+  if (answerNow === "Vaccine") {
+    const playsBeforeClose = await playCount();
+    await page.getByLabel("Type a guess").fill("vaxxine");
+    await page.getByRole("button", { name: "Guess", exact: true }).click();
+    await page.getByText("That's close, but not what I'm looking for.").waitFor();
+    await page.waitForFunction(
+      (start) => {
+        const plays = window.__whoami.plays.slice(start);
+        return plays.some((src) => src.includes("/audio/close-looking.mp3")) && plays.some((src) => src.includes("/audio/who-am-i.mp3"));
+      },
+      playsBeforeClose,
+      { timeout: 9000 },
+    );
+  }
   await page.getByRole("button", { name: "Say it" }).click();
   await page.getByText(/Heard:/).waitFor({ timeout: 2000 });
   await page.getByText(/I heard/).waitFor({ timeout: 2000 });

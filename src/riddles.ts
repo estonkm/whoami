@@ -1,3 +1,4 @@
+import { MORE_RIDDLES } from "./more-riddles";
 import type { ClueCard, Level, Riddle, Topic } from "./types";
 
 function clues(id: string, lines: string[]): ClueCard[] {
@@ -16,7 +17,7 @@ function riddle(
   return { id, answer, aliases, clues: clues(id, lines), fact, level, topic, artId: id };
 }
 
-export const STARTER_RIDDLES: Riddle[] = [
+const CLASSIC_RIDDLES: Riddle[] = [
   riddle(
     "vaccine",
     "Vaccine",
@@ -557,3 +558,5 @@ export const STARTER_RIDDLES: Riddle[] = [
     "nature",
   ),
 ];
+
+export const STARTER_RIDDLES: Riddle[] = [...CLASSIC_RIDDLES, ...MORE_RIDDLES];

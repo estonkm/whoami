@@ -10,7 +10,6 @@ interface SpeechStep {
 
 let token = 0;
 let chosen: SpeechSynthesisVoice | null = null;
-let clip: HTMLAudioElement | null = null;
 let clipToken = 0;
 let speechPrimed = false;
 let watchdog = 0;
@@ -24,15 +23,19 @@ export function voiceScore(voice: { name: string; lang: string }): number {
   const lang = voice.lang.toLowerCase();
   let score = lang.startsWith("en") ? 20 : 0;
   if (lang === "en-us" || lang === "en-gb") score += 4;
-  const ranked: RegExp[] = [
-    /neural|natural|premium|enhanced/i,
-    /jenny|aria|samantha|ava|emma|michelle|sonia|libby|ana/i,
-    /google uk english female|google us english|microsoft zira|serena|karen|moira|fiona/i,
-    /female/i,
-  ];
-  ranked.forEach((pattern, index) => {
-    if (pattern.test(voice.name)) score += (ranked.length - index) * 8;
-  });
+  if (/neural|natural|premium|enhanced/i.test(voice.name)) score += 16;
+  // A grown-up male voice carries the question. Female voices stay available as a fallback.
+  if (
+    /andrew|guy|davis|christopher|eric|tony|ryan|george|daniel|james|brian|david|fred|aaron|rishi|malcolm|arthur|gordon|lee|alex|mark|oliver/i.test(
+      voice.name,
+    ) ||
+    /google uk english male|microsoft guy|microsoft david|microsoft mark|\bmale\b/i.test(voice.name)
+  ) {
+    score += 48;
+  }
+  if (/jenny|aria|samantha|ava|emma|michelle|sonia|libby|ana|zira|serena|karen|moira|fiona|female/i.test(voice.name)) {
+    score += 6;
+  }
   return score;
 }
 
@@ -131,33 +134,63 @@ export function resetSpeechPrime(): void {
   speechPrimed = false;
 }
 
-function clipSource(): string {
-  return `${import.meta.env.BASE_URL}audio/who-am-i.mp3`;
+export const MISS_LINE = "That's not what I'm looking for. Try again.";
+export const CLOSE_LINE = "That's close, but not what I'm looking for.";
+
+const CLIP_FILES = {
+  who: "who-am-i.mp3",
+  miss: "not-looking.mp3",
+  close: "close-looking.mp3",
+} as const;
+
+type ClipId = keyof typeof CLIP_FILES;
+
+const clips = new Map<ClipId, HTMLAudioElement>();
+
+function audioFor(id: ClipId): HTMLAudioElement | null {
+  if (typeof Audio === "undefined") return null;
+  let element = clips.get(id);
+  if (!element) {
+    element = new Audio(`${import.meta.env.BASE_URL}audio/${CLIP_FILES[id]}`);
+    element.preload = "auto";
+    clips.set(id, element);
+  }
+  element.volume = Math.min(1, Math.max(0, mediaPrefs.volume));
+  return element;
+}
+
+function pauseClips(): void {
+  clips.forEach((element) => {
+    element.onended = null;
+    element.onerror = null;
+    try {
+      element.pause();
+    } catch {
+      /* already stopped */
+    }
+  });
 }
 
 export function preloadQuestionClip(): void {
-  if (typeof Audio === "undefined") return;
-  if (!clip) {
-    clip = new Audio(clipSource());
-    clip.preload = "auto";
-  }
+  (Object.keys(CLIP_FILES) as ClipId[]).forEach((id) => {
+    try {
+      audioFor(id)?.load();
+    } catch {
+      /* a failed preload falls back to speech synthesis */
+    }
+  });
 }
 
 export function syncQuestionClipVolume(): void {
-  if (!clip) return;
-  clip.volume = Math.min(1, Math.max(0, mediaPrefs.volume));
+  const volume = Math.min(1, Math.max(0, mediaPrefs.volume));
+  clips.forEach((element) => {
+    element.volume = volume;
+  });
 }
 
 export function stopQuestionClip(): void {
   clipToken += 1;
-  if (!clip) return;
-  clip.onended = null;
-  clip.onerror = null;
-  try {
-    clip.pause();
-  } catch {
-    /* ignore */
-  }
+  pauseClips();
 }
 
 /**
@@ -184,48 +217,35 @@ export function primeSpeech(): void {
   }
 }
 
-export function playQuestionClip(onDone: () => void, onFail: () => void): void {
-  if (!mediaPrefs.voice || mediaPrefs.volume <= 0.001) {
+function playOne(id: ClipId, mine: number, onDone: () => void, onFail: () => void): void {
+  const element = audioFor(id);
+  if (!element || mine !== clipToken) {
     onFail();
     return;
   }
-  preloadQuestionClip();
-  if (!clip) {
-    onFail();
-    return;
-  }
-  const mine = ++clipToken;
-  clip.onended = null;
-  clip.onerror = null;
-  try {
-    clip.pause();
-  } catch {
-    /* ignore */
-  }
+  pauseClips();
   syncQuestionClipVolume();
   let settled = false;
-  const finish = () => {
+  const finish = (ok: boolean) => {
     if (settled || mine !== clipToken) return;
     settled = true;
-    onDone();
+    window.clearTimeout(timer);
+    if (ok) onDone();
+    else onFail();
   };
-  const fail = () => {
-    if (settled || mine !== clipToken) return;
-    settled = true;
-    onFail();
-  };
-  clip.onended = finish;
-  clip.onerror = fail;
+  const timer = window.setTimeout(() => finish(true), 8000);
+  element.onended = () => finish(true);
+  element.onerror = () => finish(false);
   try {
-    clip.currentTime = 0;
+    element.currentTime = 0;
   } catch {
     /* The element may not have metadata yet. play() still starts at the beginning. */
   }
   let pending: Promise<void> | void;
   try {
-    pending = clip.play();
+    pending = element.play();
   } catch {
-    fail();
+    finish(false);
     return;
   }
   if (pending && typeof pending.catch === "function") {
@@ -233,13 +253,42 @@ export function playQuestionClip(onDone: () => void, onFail: () => void): void {
       if (mine !== clipToken) return;
       const name = error instanceof DOMException ? error.name : "";
       if (name === "AbortError") return;
-      fail();
+      finish(false);
     });
   }
-  // If the element never starts or never ends, still let the riddle begin.
-  window.setTimeout(() => {
-    if (!settled && mine === clipToken) finish();
-  }, 8000);
+}
+
+/** Play recorded phrases in order. onFail runs when the first phrase cannot start. */
+export function playClipSequence(ids: ClipId[], onDone: () => void, onFail: () => void): void {
+  if (!mediaPrefs.voice || mediaPrefs.volume <= 0.001 || ids.length === 0) {
+    onFail();
+    return;
+  }
+  const mine = ++clipToken;
+  const next = (index: number) => {
+    if (mine !== clipToken) return;
+    const id = ids[index];
+    if (!id) {
+      onDone();
+      return;
+    }
+    playOne(
+      id,
+      mine,
+      () => next(index + 1),
+      () => {
+        if (mine !== clipToken) return;
+        if (index === 0) onFail();
+        else onDone();
+      },
+    );
+  };
+  next(0);
+}
+
+/** Play the recorded question. Calls onDone when it finishes, onFail if it cannot play. */
+export function playQuestionClip(onDone: () => void, onFail: () => void): void {
+  playClipSequence(["who"], onDone, onFail);
 }
 
 function whenVoicesReady(synthesis: SpeechSynthesis, fn: () => void): void {
@@ -341,13 +390,29 @@ export function speakClues(clue: string | string[]): void {
     .filter(Boolean)
     .slice(0, 6);
   if (!lines.length) return;
-  speakSteps(
-    lines.map((line, index) => ({
-      text: line,
-      rate: 0.92,
-      pitch: 1.04,
-      gap: index === lines.length - 1 ? 0 : 420,
-    })),
+  const steps: SpeechStep[] = lines.map((line) => ({
+    text: line,
+    rate: 0.9,
+    pitch: 0.94,
+    gap: 620,
+  }));
+  steps.push({ text: "Your turn.", rate: 0.88, pitch: 0.92, gap: 0 });
+  speakSteps(steps);
+}
+
+/** Eston's reply for a miss, then his question again. Speech synthesis covers a missing clip. */
+export function speakWrong(close: boolean): void {
+  const line = close ? CLOSE_LINE : MISS_LINE;
+  const first: ClipId = close ? "close" : "miss";
+  cancelSpeech();
+  playClipSequence(
+    [first],
+    () => {
+      playClipSequence(["who"], () => undefined, () => speakSteps(questionSpeechSteps()));
+    },
+    () => {
+      speakSteps([{ text: line, rate: 0.88, pitch: 0.9, gap: 480 }, ...questionSpeechSteps()]);
+    },
   );
 }
 

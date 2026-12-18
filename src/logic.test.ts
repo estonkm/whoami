@@ -4,7 +4,7 @@ import { hasClueIcon } from "./clue-art";
 import { CLUE_SCENES, hasClueScene } from "./clue-scenes";
 import { parseBit } from "./clue-art";
 import { buildPool, dealLevel, dealRiddles, familyToRiddle, formatClock, pointsForExtras, pointsForRound, speedBonus, starsFor } from "./game";
-import { matchesAnswer } from "./match";
+import { isNearMiss, matchesAnswer } from "./match";
 import { CLUE_PICKER } from "./picker";
 import { STARTER_RIDDLES } from "./riddles";
 import { loadFamily, sanitizeFamilyDraft } from "./storage";
@@ -32,15 +32,15 @@ function hasWord(text: string, word: string): boolean {
 }
 
 describe("starter riddles", () => {
-  it("spreads 35 original riddles across five levels and every world", () => {
-    expect(STARTER_RIDDLES).toHaveLength(35);
-    expect(new Set(STARTER_RIDDLES.map((riddle) => riddle.id)).size).toBe(35);
+  it("spreads original riddles across five levels and every world", () => {
+    expect(STARTER_RIDDLES.length).toBeGreaterThanOrEqual(60);
+    expect(new Set(STARTER_RIDDLES.map((riddle) => riddle.id)).size).toBe(STARTER_RIDDLES.length);
     const topics = new Set(STARTER_RIDDLES.map((riddle) => riddle.topic));
     expect(topics).toEqual(new Set<Topic>(["maths", "science", "home", "school", "beach", "nature", "giggles"]));
     for (const level of [1, 2, 3, 4, 5] as Level[]) {
       const count = STARTER_RIDDLES.filter((riddle) => riddle.level === level).length;
-      expect(count).toBeGreaterThanOrEqual(6);
-      expect(count).toBeLessThanOrEqual(7);
+      expect(count).toBeGreaterThanOrEqual(12);
+      expect(count).toBeLessThanOrEqual(14);
     }
     expect(STARTER_RIDDLES[0]?.id).toBe("vaccine");
     expect(STARTER_RIDDLES[0]?.level).toBe(1);
@@ -133,6 +133,19 @@ describe("matchesAnswer", () => {
     expect(matchesAnswer("   ", "Key")).toBe(false);
     expect(matchesAnswer("the", "Sun")).toBe(false);
   });
+
+  it("treats a near miss as close without calling it correct", () => {
+    expect(isNearMiss("rainbwo", "Rainbow")).toBe(true);
+    expect(matchesAnswer("rainbwo", "Rainbow")).toBe(false);
+    expect(isNearMiss("rainb", "Rainbow")).toBe(true);
+    expect(isNearMiss("girafee", "Giraffe")).toBe(false);
+    expect(matchesAnswer("giraffe", "Giraffe")).toBe(true);
+    expect(isNearMiss("elephant", "Giraffe")).toBe(false);
+    expect(isNearMiss("cat", "Car")).toBe(false);
+    expect(matchesAnswer("bolt", lightning.answer, lightning.aliases)).toBe(false);
+    expect(isNearMiss("bolt", lightning.answer, lightning.aliases)).toBe(true);
+    expect(isNearMiss("elephant", "Giraffe")).toBe(false);
+  });
 });
 
 describe("game rules", () => {
@@ -172,7 +185,12 @@ describe("game rules", () => {
     expect(new Set(dealt.map((riddle) => riddle.id)).size).toBe(7);
     const maths = dealLevel(buildPool({ level: 1, topic: "maths", includeFamily: false }, []), () => 0.2);
     expect(maths.every((riddle) => riddle.id !== "vaccine")).toBe(true);
-    expect(dealRiddles(STARTER_RIDDLES, 80, () => 0.2)).toHaveLength(35);
+    expect(dealRiddles(STARTER_RIDDLES, 80, () => 0.2)).toHaveLength(STARTER_RIDDLES.length);
+    const recent = pool.slice(0, 7).map((riddle) => riddle.id);
+    const later = dealLevel(pool, () => 0.2, recent);
+    expect(later).toHaveLength(7);
+    expect(later.some((riddle) => !recent.includes(riddle.id))).toBe(true);
+    expect(later[0]?.id).not.toBe("vaccine");
   });
 
   it("turns a family riddle into a playable card without answer pictures", () => {
